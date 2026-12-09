@@ -63,6 +63,25 @@ for (const [to, from, li, want] of flow) {
   assert.strictEqual(m.shouldStayInApp(to, from, li), want, `shouldStayInApp(${to}, from ${from}, loggedIn=${li})`);
 }
 
+// Chats only: Facebook's in-page navigation (home, Marketplace, ...) once logged in.
+const spa = [
+  // [url, loggedIn, expected]
+  [FB + '/messages/t/123', true, 'allow'],
+  [FB + '/messages/marketplace/', true, 'allow'],
+  [FB + '/groupcall/ROOM:1/', true, 'allow'],
+  [FB + '/', true, 'chats'],
+  [FB + '/home.php', true, 'chats'],
+  [FB + '/marketplace/', true, 'browser'],
+  [FB + '/zuck', true, 'browser'],
+  [FB + '/watch/', true, 'browser'],
+  [FB + '/checkpoint/123/', true, 'allow'],
+  [FB + '/marketplace/', false, 'allow'], // logged out: login flow decides
+  ['https://accountscenter.facebook.com/x', true, 'allow'],
+];
+for (const [url, li, want] of spa) {
+  assert.strictEqual(m.inPageAction(url, li), want, `inPageAction(${url}, loggedIn=${li})`);
+}
+
 assert.strictEqual(
   m.unwrapLink('https://l.facebook.com/l.php?u=https%3A%2F%2Fexample.com%2Fa%3Fb%3D1&h=AT0'),
   'https://example.com/a?b=1',
@@ -74,7 +93,7 @@ const ua = m.cleanUserAgent(
     'FacebookMessenger/1.0.1 Chrome/142.0.0.0 Electron/45.2.1 Safari/537.36',
 );
 assert.ok(!/Electron|FacebookMessenger/.test(ua), 'user agent still has app tokens: ' + ua);
-console.log('ok  URL rules, login-flow navigation and user agent');
+console.log('ok  URL rules, login flow, chats-only navigation and user agent');
 
 // ---------- layout against the mock page ----------
 
@@ -94,12 +113,14 @@ async function check(label, { expectHidden }) {
   const page = await wc.executeJavaScript(`({
     inner: innerHeight,
     scroll: document.documentElement.scrollHeight,
-    barBottom: Math.round(document.querySelector('[role=banner]').getBoundingClientRect().bottom),
+    barBottom: Math.round(document.getElementById('bar').getBoundingClientRect().bottom),
+    gutter: innerWidth - document.documentElement.clientWidth,
   })`);
   const view = mainView.getBounds();
   const content = mainWindow.getContentBounds();
 
   assert.ok(page.scroll <= page.inner, `${label}: page overflows window (outer scrollbar)`);
+  assert.strictEqual(page.gutter, 0, `${label}: empty page-scrollbar strip on the right`);
   assert.strictEqual(view.width, content.width, `${label}: view not as wide as window`);
   assert.strictEqual(view.y + view.height, content.height, `${label}: view bottom not at window bottom`);
   if (expectHidden) {
@@ -111,7 +132,7 @@ async function check(label, { expectHidden }) {
   console.log(`ok  ${label}`, JSON.stringify({ view, page }));
 
   if (process.env.SCREENSHOT_DIR) {
-    execSync(`import -window root ${path.join(process.env.SCREENSHOT_DIR, label + '.png')}`);
+    execSync(`import -window root "${path.join(process.env.SCREENSHOT_DIR, label.replace(/\W+/g, '-') + '.png')}"`);
   }
 }
 

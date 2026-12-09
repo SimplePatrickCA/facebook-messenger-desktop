@@ -12,25 +12,53 @@ contextBridge.exposeInMainWorld('messengerDesktop', {
 (() => {
   if (window.top !== window) return; // main frame only
 
-  let last = -1;
+  let last = '';
   let queued = false;
+  let cachedBar = null; // the element that actually draws the bar
+
+  // A bar pinned to the top of the page, (nearly) full width, of a sane height.
+  function isTopBar(el) {
+    const r = el.getBoundingClientRect();
+    return Math.abs(r.top) <= 1 && r.width >= window.innerWidth * 0.8 && r.height >= 30 && r.height <= 120;
+  }
+
+  // Facebook's role="banner" element can be a zero-height wrapper around a
+  // fixed-position bar, so look inside it for the element that is the bar.
+  function findBar(banner) {
+    if (isTopBar(banner)) return banner;
+    let best = null;
+    let bestBottom = 0;
+    for (const el of banner.querySelectorAll('*')) {
+      if (!isTopBar(el)) continue;
+      const bottom = el.getBoundingClientRect().bottom;
+      if (bottom > bestBottom) { best = el; bestBottom = bottom; }
+    }
+    return best;
+  }
 
   function measure() {
-    if (!/^\/messages/.test(location.pathname)) return 0;
-    const bar = document.querySelector('div[role="banner"]');
-    if (!bar) return 0;
-    const r = bar.getBoundingClientRect();
-    // Only a bar pinned to the very top of the page, of a sane height.
-    if (Math.abs(r.top) > 1 || r.height < 30 || r.height > 120 || r.width < window.innerWidth * 0.8) return 0;
-    return Math.round(r.bottom);
+    if (!/^\/messages/.test(location.pathname)) return { px: 0, how: 'not-messages' };
+    const banner = document.querySelector('[role="banner"]');
+    if (!banner) return { px: 0, how: 'no-banner' };
+
+    if (!cachedBar || !cachedBar.isConnected || !banner.contains(cachedBar) || !isTopBar(cachedBar)) {
+      cachedBar = findBar(banner);
+    }
+    if (cachedBar) return { px: Math.round(cachedBar.getBoundingClientRect().bottom), how: 'bar-element' };
+
+    // Fallback: the height Facebook's own layout reserves for the bar.
+    const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height'));
+    if (v >= 30 && v <= 120) return { px: Math.round(v), how: 'css-variable' };
+    return { px: 0, how: 'not-found' };
   }
 
   function report(force) {
     queued = false;
-    const h = measure();
-    if (force || h !== last) {
-      last = h;
-      ipcRenderer.send('md:header-height', h);
+    const m = measure();
+    const key = m.px + m.how;
+    if (force || key !== last) {
+      last = key;
+      ipcRenderer.send('md:header-height', m.px, m.how);
     }
   }
 

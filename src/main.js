@@ -57,6 +57,7 @@ let headerCssPx = 0;   // height of Facebook's top bar, reported by the preload
 let isQuitting = false;
 let lastUnread = 0;
 let loggedIn = false;   // tracks Facebook's c_user login cookie
+let lastHeaderHow = '';
 
 // ---------- persisted settings ----------
 
@@ -163,6 +164,29 @@ function logExternalFacebook(url, fromUrl) {
   } catch { /* logging is best-effort */ }
 }
 
+// Facebook is a single-page app: clicking its home, Marketplace, Groups, etc.
+// changes the page without a real navigation, so will-navigate never fires.
+// Once logged in, only chats (and calls/login steps) may be shown in the app.
+//   'allow'   stay on this page
+//   'chats'   go back to chats (Facebook home / news feed)
+//   'browser' open this page in the browser, then go back to chats
+function inPageAction(url, isLoggedIn = loggedIn) {
+  const u = parse(url);
+  if (!isLoggedIn || !isFacebookFamily(u)) return 'allow';
+  if (!['www.facebook.com', 'facebook.com', 'web.facebook.com'].includes(u.hostname)) return 'allow';
+  if (/^\/messages/.test(u.pathname) || CALL_PATH.test(u.pathname)) return 'allow';
+  if (u.pathname === '/' || u.pathname === '/home.php') return 'chats';
+  if (AUTH_PATHS.test(u.pathname)) return 'allow'; // e.g. a re-auth checkpoint
+  return 'browser';
+}
+
+function appLog(msg) {
+  try {
+    fs.mkdirSync(app.getPath('logs'), { recursive: true });
+    fs.appendFileSync(path.join(app.getPath('logs'), 'app.log'), `${new Date().toISOString()} ${msg}\n`);
+  } catch { /* best-effort */ }
+}
+
 function sendToBrowser(url, fromUrl) {
   logExternalFacebook(url, fromUrl);
   openExternal(url);
@@ -200,6 +224,11 @@ function layoutView() {
     : 0;
   mainView.setBounds({ x: 0, y: -offset, width, height: height + offset });
 }
+
+const PAGE_CSS = `
+  html { overflow-y: auto !important; scrollbar-width: none !important; scrollbar-gutter: auto !important; }
+  html::-webkit-scrollbar { display: none !important; width: 0 !important; }
+`;
 
 // Make clicking a notification bring the window forward.
 const NOTIFICATION_PATCH = `
@@ -277,14 +306,30 @@ function createWindow() {
 
   wc.on('dom-ready', () => {
     wc.executeJavaScript(NOTIFICATION_PATCH).catch(() => {});
+    // Facebook forces a page-level scrollbar (overflow-y: scroll), which leaves
+    // an empty strip down the right edge. The page always fits the window here,
+    // so drop the page scrollbar; Facebook's own panels keep theirs.
+    wc.insertCSS(PAGE_CSS).catch(() => {});
+  });
+
+  wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
+    if (!isMainFrame) return;
+    const action = inPageAction(url);
+    if (action === 'allow') return;
+    if (action === 'browser') sendToBrowser(url, HOME_URL);
+    const h = wc.navigationHistory;
+    const prev = h.getActiveIndex() > 0 ? h.getEntryAtIndex(h.getActiveIndex() - 1) : null;
+    const p = prev && parse(prev.url);
+    if (p && isFacebook(p) && /^\/messages/.test(p.pathname)) h.goBack(); // back to the chat you were in
+    else wc.loadURL(HOME_URL);
   });
   wc.on('did-navigate', async (_e, url) => {
-    // After logging in Facebook lands on the news feed; send it back to chats.
+    // Once logged in the app shows chats only. Facebook lands on the news feed
+    // after login (and some post-MFA pages); send those back to chats.
     const u = parse(url);
-    if (isFacebook(u) && (u.pathname === '/' || u.pathname === '/home.php')) {
-      const cookies = await ses.cookies.get({ url: 'https://www.facebook.com', name: 'c_user' });
-      if (cookies.length) wc.loadURL(HOME_URL);
-    }
+    if (!isFacebook(u)) return;
+    const cookies = await ses.cookies.get({ url: 'https://www.facebook.com', name: 'c_user' });
+    if (cookies.length && inPageAction(url, true) !== 'allow') wc.loadURL(HOME_URL);
   });
 
   wc.on('will-navigate', (event, url) => {
@@ -683,9 +728,13 @@ if (!app.requestSingleInstanceLock()) {
     migrateOldSettings();
     loadSettings();
     ipcMain.on('md:focus', showMainWindow);
-    ipcMain.on('md:header-height', (event, px) => {
+    ipcMain.on('md:header-height', (event, px, how) => {
       if (!mainView || event.sender !== mainView.webContents) return;
       const v = Number.isFinite(px) ? Math.max(0, Math.min(120, px)) : 0;
+      if (how !== lastHeaderHow) {
+        lastHeaderHow = how;
+        appLog(`header bar: ${v}px (${how}) on ${(parse(event.sender.getURL()) || {}).pathname || '?'}`);
+      }
       headerCssPx = v;
       layoutView(); // cheap, and picks up zoom changes (the page re-reports on resize)
     });
@@ -710,4 +759,4 @@ if (!app.requestSingleInstanceLock()) {
   });
 }
 
-module.exports = { isInternal, shouldStayInApp, unwrapLink, cleanUserAgent, _state: () => ({ mainWindow, mainView, settings, headerCssPx }) }; // for tests
+module.exports = { isInternal, shouldStayInApp, inPageAction, unwrapLink, cleanUserAgent, _state: () => ({ mainWindow, mainView, settings, headerCssPx }) }; // for tests

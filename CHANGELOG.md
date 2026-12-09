@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.3 (2026-12-09)
+
+- **Chats only, like messenger.com.** Once you're logged in, Facebook's home page, Marketplace, profiles, Groups and so on can no longer be opened inside the app. Facebook's home or news feed sends you back to chats. Other Facebook pages open in your browser, and the app goes back to the chat you were in. Facebook changes pages without a full reload, so the app now watches those in-page changes too.
+- Fixed: Facebook's top bar showed again on the real site. Its `role="banner"` element is a zero-height wrapper around the visible bar, so the measurement found nothing. The app now finds the bar element inside it, and falls back to Facebook's `--header-height` value.
+- Fixed: an empty strip down the right edge, left by Facebook forcing a page-level scrollbar. Facebook's own panels keep their scrollbars.
+- `~/Library/Logs/Facebook Messenger/app.log` records how the top bar was detected, to help diagnose layout problems.
+
 ## 1.0.2 (2026-12-09)
 
 - Fixed: after entering a two-factor (MFA) code, Facebook could redirect to a page the app didn't recognise, which opened in the browser instead of finishing the login in the app. Every Facebook page you reach while logged out, or from inside the login/MFA flow, now stays in the app.

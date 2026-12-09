@@ -28,7 +28,7 @@ This was fixed in 1.0.1. Check **Facebook Messenger → About** for your version
 1. Press **⇧⌘H** to turn off Hide Facebook Header.
 2. If the problem goes away, the top-bar detection is misjudging Facebook's current layout. If it stays, it's Facebook's own page (it would look the same in Chrome at that window size).
 
-Either way, a screenshot and the window size help when you report it. The relevant code is described under "Hide Facebook Header" in [ARCHITECTURE.md](ARCHITECTURE.md).
+Either way, a screenshot and the window size help when you report it. Also include the `header bar:` lines from `app.log` (**Help → Open Logs Folder**), which say how the bar was detected. The relevant code is described under "Hide Facebook Header" in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## No notifications
 
@@ -64,4 +64,4 @@ App menu → **Log Out and Clear Data…** clears the login, cookies and cache. 
 
 ## A Facebook page I want opens in the browser
 
-That's deliberate: only Messages, login and calls stay in the app. Use **⇧⌘O** to open the current page in your browser, or add the path to `INTERNAL_PATHS` if you want it in the app.
+That's deliberate: the app is chats only, like messenger.com. Only Messages, login and calls stay in the app. Use **⇧⌘O** to open the current page in your browser, or add the path to `INTERNAL_PATHS` if you want it in the app.

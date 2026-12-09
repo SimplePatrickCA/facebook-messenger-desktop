@@ -1,6 +1,6 @@
 # Facebook Messenger for Mac (unofficial)
 
-An unofficial macOS app that wraps Facebook Messenger's web version in its own window, with a dock icon, badge and native notifications.
+An unofficial macOS app for Facebook Messenger: chats only, in its own window, like messenger.com used to be. It has a dock icon, an unread badge and native notifications.
 
 Meta discontinued the official Messenger desktop app in December 2025 and retired messenger.com in April 2026. Web messaging now lives at **facebook.com/messages**, so this app loads that page. It is not affiliated with or endorsed by Meta.
 
@@ -43,8 +43,8 @@ codesign --force --deep --sign - "/Applications/Facebook Messenger.app"
 - Closing the window hides it but keeps the app running, so notifications keep coming (the usual macOS behaviour). Quit with ⌘Q.
 - Voice and video calls, including camera, microphone and screen sharing. macOS asks for each permission the first time.
 - Links to other sites open in your default browser. Facebook's `l.facebook.com` tracking redirect is stripped first.
-- Facebook pages other than Messages (profiles, Marketplace, feed) open in your browser, so the app stays focused on chat.
-- **Hide Facebook Header** (⇧⌘H): on the Messages page, Facebook's top bar is slid just out of view. Facebook's own layout isn't touched, so the page still fits the window and resizes with it. It's on by default and can be turned off from the View menu.
+- **Chats only.** Facebook's news feed, Marketplace, profiles, Groups and other pages can't be opened in the app. The feed sends you back to chats, and anything else opens in your browser.
+- **Hide Facebook Header** (⇧⌘H): Facebook's blue top bar (with its links to the feed, Marketplace and so on) is slid just out of view, so the window shows only Messenger. The page still fits the window edge to edge and resizes with it. It's on by default and can be turned off from the View menu.
 - Spell-check with suggestions, plus a right-click menu for copying links and images and saving images.
 - Downloads go straight to `~/Downloads`.
 - Remembers window size, position and zoom level. Can be set to open at login (app menu → Open at Login).
