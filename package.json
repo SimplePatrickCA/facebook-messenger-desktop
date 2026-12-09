@@ -15,6 +15,7 @@
   "scripts": {
     "start": "electron .",
     "test": "electron test/smoke.js",
+    "build:mac": "electron-builder --mac dir --arm64 --x64 -p never && bash scripts/package-mac.sh",
     "dist": "electron-builder --mac zip --arm64 --x64 -p never",
     "dist:arm64": "electron-builder --mac zip --arm64 -p never",
     "dist:x64": "electron-builder --mac zip --x64 -p never",

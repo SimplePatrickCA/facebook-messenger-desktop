@@ -12,7 +12,9 @@ Or try to open it, then go to **System Settings → Privacy & Security** and cli
 
 ## "Messenger Desktop is damaged and can't be opened"
 
-On Apple Silicon this means the code signature is missing or broken. Re-sign it locally:
+First check that you downloaded the build for your Mac: **AppleSilicon** for M-series chips, **Intel** for Intel Macs (Apple menu → About This Mac). An Intel build will still run on Apple Silicon through Rosetta, but an Apple Silicon build won't run on an Intel Mac at all.
+
+On Apple Silicon this message can also mean the code signature is missing or broken. Re-sign it locally:
 
 ```sh
 codesign --force --deep --sign - "/Applications/Messenger Desktop.app"

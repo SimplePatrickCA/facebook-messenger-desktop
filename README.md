@@ -4,22 +4,30 @@ A small macOS app that wraps Facebook Messenger's web version in its own window,
 
 Meta discontinued the official Messenger desktop app in December 2025 and retired messenger.com in April 2026. Web messaging now lives at **facebook.com/messages**, so this app loads that page. It is not affiliated with or endorsed by Meta.
 
+## Download
+
+Pick the build that matches your Mac. Not sure which you have? Apple menu → **About This Mac**: **Chip: Apple M…** means Apple Silicon, **Processor: Intel** means Intel.
+
+| Your Mac | Installer | Zip |
+|---|---|---|
+| **Apple Silicon** (M1 and newer, 2020+) | [Messenger-Desktop-AppleSilicon.dmg](https://github.com/SimplePatrickCA/facebook-messenger-desktop/releases/latest/download/Messenger-Desktop-AppleSilicon.dmg) | [zip](https://github.com/SimplePatrickCA/facebook-messenger-desktop/releases/latest/download/Messenger-Desktop-AppleSilicon.zip) |
+| **Intel** (older Macs) | [Messenger-Desktop-Intel.dmg](https://github.com/SimplePatrickCA/facebook-messenger-desktop/releases/latest/download/Messenger-Desktop-Intel.dmg) | [zip](https://github.com/SimplePatrickCA/facebook-messenger-desktop/releases/latest/download/Messenger-Desktop-Intel.zip) |
+
+These links always point at the latest release. Older versions are on the [Releases](https://github.com/SimplePatrickCA/facebook-messenger-desktop/releases) page.
+
 ## Install
 
-1. Get the zip for your Mac, either from [Releases](https://github.com/SimplePatrickCA/facebook-messenger-desktop/releases) or by building it yourself ([docs/BUILDING.md](docs/BUILDING.md)):
-   - Apple Silicon (M1–M5): `Messenger-Desktop-<version>-mac-arm64.zip`
-   - Intel: `Messenger-Desktop-<version>-mac-x64.zip`
-2. Unzip it and drag **Messenger Desktop.app** into `/Applications`.
-3. The app is ad-hoc signed but not notarized, so Gatekeeper blocks the first launch. Clear the download quarantine flag once:
+1. Open the `.dmg` and drag **Messenger Desktop** into **Applications**. If you downloaded the zip, unzip it and move the app into `/Applications`.
+2. The app is ad-hoc signed but not notarized, so Gatekeeper blocks the first launch. Clear the download quarantine flag once:
 
    ```sh
    xattr -dr com.apple.quarantine "/Applications/Messenger Desktop.app"
    ```
 
    Or open it, dismiss the warning, then go to **System Settings → Privacy & Security** and click **Open Anyway**.
-4. Log in with your Facebook account. The session is kept in the app's own storage and is separate from your browser.
+3. Log in with your Facebook account. The session is kept in the app's own storage and is separate from your browser.
 
-If macOS says the app "is damaged" (this happens on Apple Silicon if the signature got stripped), re-sign it locally:
+If macOS says the app "is damaged", you probably have the wrong build for your Mac, or the signature got stripped. Check that the build matches your chip, then re-sign it locally:
 
 ```sh
 codesign --force --deep --sign - "/Applications/Messenger Desktop.app"
@@ -60,13 +68,13 @@ You need Node.js 20 or newer.
 ```sh
 npm install
 npm start      # run the app from source
-npm test       # smoke tests (URL rules + window layout against a mock page)
-npm run dist   # build arm64 + x64 zips into dist/
+npm test            # smoke tests (URL rules + window layout against a mock page)
+npm run build:mac   # signed Apple Silicon + Intel downloads in release/
 ```
 
 ## Documentation
 
-- [docs/BUILDING.md](docs/BUILDING.md): building, signing and releasing, including from Linux
+- [docs/BUILDING.md](docs/BUILDING.md): building, signing and releasing (GitHub Actions or by hand)
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the app works and where each feature lives in the code
 - [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md): Gatekeeper, permissions, layout and login problems
 - [CHANGELOG.md](CHANGELOG.md)
@@ -78,6 +86,8 @@ src/main.js        app: window, menus, notifications, badge, link rules, permiss
 src/preload.js     bridge for notification clicks + reports Facebook's top-bar height
 build/             icon source (icon.svg), generated icon.icns/png, make-icns.py
 test/smoke.js      smoke tests; test/mock/ is a stand-in for facebook.com/messages
+scripts/           package-mac.sh: signs and packages the per-architecture downloads
+.github/workflows/ ci.yml (tests on every push/PR), release.yml (builds + publishes on v* tags)
 docs/              documentation
 ```
 
