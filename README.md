@@ -43,6 +43,7 @@ codesign --force --deep --sign - "/Applications/Facebook Messenger.app"
 - Closing the window hides it but keeps the app running, so notifications keep coming (the usual macOS behaviour). Quit with ⌘Q.
 - Voice and video calls, including camera, microphone and screen sharing. macOS asks for each permission the first time.
 - Links to other sites open in your default browser. Facebook's `l.facebook.com` tracking redirect is stripped first.
+- **Compact Layout** (⇧⌘L): Facebook's padded, rounded panels are squared off and fill the window edge to edge. It's on by default; turn it off in the View menu for Facebook's original look.
 - **Chats only.** Facebook's news feed, Marketplace, profiles, Groups and other pages can't be opened in the app. The feed sends you back to chats, and anything else opens in your browser.
 - **Hide Facebook Header** (⇧⌘H): Facebook's blue top bar (with its links to the feed, Marketplace and so on) is slid just out of view, so the window shows only Messenger. The page still fits the window edge to edge and resizes with it. It's on by default and can be turned off from the View menu.
 - Spell-check with suggestions, plus a right-click menu for copying links and images and saving images.
@@ -59,6 +60,7 @@ codesign --force --deep --sign - "/Applications/Facebook Messenger.app"
 | ⌘R | Reload |
 | ⌘+ / ⌘− / ⌘0 | Zoom in / out / reset |
 | ⇧⌘H | Toggle Facebook header |
+| ⇧⌘L | Toggle compact layout |
 | ⇧⌘O | Open current page in browser |
 | ⇧⌘C | Copy current URL |
 | ⌥⌘I | Developer tools |

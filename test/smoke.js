@@ -18,7 +18,9 @@ const { execSync } = require('node:child_process');
 const m = require('../src/main.js');
 
 // Keep test runs away from the real app's settings and login.
-app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'md-test-')));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'md-test-'));
+app.setPath('appData', tmp); // no migration of a real install's old settings
+app.setPath('userData', path.join(tmp, 'userData'));
 
 // ---------- URL rules (no window needed) ----------
 
@@ -107,7 +109,7 @@ const server = http.createServer((req, res) => {
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function check(label, { expectHidden }) {
+async function check(label, { expectHidden, expectCompact = true }) {
   const { mainWindow, mainView } = m._state();
   const wc = mainView.webContents;
   const page = await wc.executeJavaScript(`({
@@ -115,6 +117,11 @@ async function check(label, { expectHidden }) {
     scroll: document.documentElement.scrollHeight,
     barBottom: Math.round(document.getElementById('bar').getBoundingClientRect().bottom),
     gutter: innerWidth - document.documentElement.clientWidth,
+    inbox: (() => { const r = document.getElementById('inbox').getBoundingClientRect();
+      return { left: Math.round(r.left), top: Math.round(r.top), bottom: Math.round(r.bottom),
+        radius: getComputedStyle(document.getElementById('inbox')).borderTopLeftRadius }; })(),
+    convoRight: Math.round(document.getElementById('convo').getBoundingClientRect().right),
+    width: document.documentElement.clientWidth,
   })`);
   const view = mainView.getBounds();
   const content = mainWindow.getContentBounds();
@@ -123,6 +130,16 @@ async function check(label, { expectHidden }) {
   assert.strictEqual(page.gutter, 0, `${label}: empty page-scrollbar strip on the right`);
   assert.strictEqual(view.width, content.width, `${label}: view not as wide as window`);
   assert.strictEqual(view.y + view.height, content.height, `${label}: view bottom not at window bottom`);
+  if (expectCompact) {
+    assert.strictEqual(page.inbox.radius, '0px', `${label}: chat panel still has rounded corners`);
+    assert.strictEqual(page.inbox.top, page.barBottom, `${label}: gap above the chat panel`);
+    assert.strictEqual(page.inbox.left, 57, `${label}: gap left of the chat panel (rail 56px + 1px divider)`);
+    assert.strictEqual(page.inbox.bottom, page.inner, `${label}: gap below the chat panel`);
+    assert.strictEqual(page.convoRight, page.width, `${label}: gap right of the conversation panel`);
+  } else {
+    assert.strictEqual(page.inbox.radius, '12px', `${label}: original rounded corners not restored`);
+    assert.ok(page.inbox.top > page.barBottom, `${label}: original spacing not restored`);
+  }
   if (expectHidden) {
     const hiddenPx = Math.round(page.barBottom * wc.getZoomFactor());
     assert.ok(Math.abs(view.y + hiddenPx) <= 1, `${label}: top bar not fully out of view`);
@@ -156,6 +173,11 @@ server.listen(0, '127.0.0.1', () => {
       await wait(1000);
       await check('zoom 120%', { expectHidden: true });
 
+      m.setCompact(false);
+      await wait(800);
+      await check('compact off', { expectHidden: true, expectCompact: false });
+
+      m.setCompact(true);
       s.mainView.webContents.setZoomLevel(0);
       s.settings.focusMode = false;
       s.mainView.webContents.emit('zoom-changed');

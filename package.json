@@ -1,7 +1,7 @@
 {
   "name": "facebook-messenger-desktop",
   "productName": "Facebook Messenger",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Unofficial macOS desktop wrapper for Facebook Messenger (facebook.com/messages)",
   "main": "src/main.js",
   "author": "Patrick (SimplePatrickCA)",

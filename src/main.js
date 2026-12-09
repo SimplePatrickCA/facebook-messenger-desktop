@@ -62,7 +62,7 @@ let lastHeaderHow = '';
 // ---------- persisted settings ----------
 
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
-const defaults = { bounds: { width: 1100, height: 760 }, maximized: false, focusMode: true, zoom: 0 };
+const defaults = { bounds: { width: 1100, height: 760 }, maximized: false, focusMode: true, compact: true, zoom: 0 };
 let settings = { ...defaults };
 
 function loadSettings() {
@@ -310,6 +310,7 @@ function createWindow() {
     // an empty strip down the right edge. The page always fits the window here,
     // so drop the page scrollbar; Facebook's own panels keep theirs.
     wc.insertCSS(PAGE_CSS).catch(() => {});
+    wc.send('md:compact', settings.compact);
   });
 
   wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
@@ -636,6 +637,13 @@ function buildAppMenu() {
             layoutView();
           },
         },
+        {
+          label: 'Compact Layout',
+          type: 'checkbox',
+          checked: settings.compact,
+          accelerator: 'CmdOrCtrl+Shift+L',
+          click: (item) => setCompact(item.checked),
+        },
         { type: 'separator' },
         { label: 'Actual Size', accelerator: 'CmdOrCtrl+0', click: () => setZoom(0) },
         { label: 'Zoom In', accelerator: 'CmdOrCtrl+Plus', click: () => setZoom(settings.zoom + 0.5) },
@@ -691,6 +699,15 @@ function buildAppMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
+// Compact Layout: removes the margins/rounded corners around Facebook's chat
+// panels (done in preload.js, which records and can restore every change).
+function setCompact(on) {
+  settings.compact = Boolean(on);
+  saveSettings();
+  const w = mainView && mainView.webContents;
+  if (w && !w.isDestroyed()) w.send('md:compact', settings.compact);
+}
+
 function setZoom(level) {
   const w = mainView && mainView.webContents;
   if (!w || w.isDestroyed()) return;
@@ -728,6 +745,10 @@ if (!app.requestSingleInstanceLock()) {
     migrateOldSettings();
     loadSettings();
     ipcMain.on('md:focus', showMainWindow);
+    ipcMain.on('md:compact-status', (event, panels) => {
+      if (!mainView || event.sender !== mainView.webContents) return;
+      appLog(`compact layout: ${panels} panel(s) adjusted`);
+    });
     ipcMain.on('md:header-height', (event, px, how) => {
       if (!mainView || event.sender !== mainView.webContents) return;
       const v = Number.isFinite(px) ? Math.max(0, Math.min(120, px)) : 0;
@@ -759,4 +780,4 @@ if (!app.requestSingleInstanceLock()) {
   });
 }
 
-module.exports = { isInternal, shouldStayInApp, inPageAction, unwrapLink, cleanUserAgent, _state: () => ({ mainWindow, mainView, settings, headerCssPx }) }; // for tests
+module.exports = { isInternal, shouldStayInApp, inPageAction, setCompact, unwrapLink, cleanUserAgent, _state: () => ({ mainWindow, mainView, settings, headerCssPx }) }; // for tests

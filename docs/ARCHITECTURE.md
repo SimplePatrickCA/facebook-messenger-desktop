@@ -34,6 +34,16 @@ Facebook also forces a page-level scrollbar (`html { overflow-y: scroll }`), whi
 
 If the bar isn't found, or isn't pinned to the top, or has an implausible height, the offset is 0. The page then simply shows as Facebook draws it. Turning the option off also sets the offset to 0.
 
+### Compact Layout (⇧⌘L)
+
+Facebook draws the chat list and conversation as rounded "cards" inside padded flex wrappers with gaps between them. The class names are obfuscated and change with every Facebook deploy, so `preload.js` finds the cards by shape instead:
+
+1. It probes a grid of points with `document.elementFromPoint` and walks up from each hit to the first element that is rounded (radius ≥ 6px), at least 120px wide and 40% of the window tall. Those elements are the panels.
+2. On each panel it sets `border-radius` and `margin` to 0. On each ancestor up to `<body>`, it removes padding and rounded corners of up to 32px, and turns flex/grid gaps of up to 32px into a 1px hairline. Larger spacing, such as the room reserved for the top bar, is left alone.
+3. Only inline styles are changed, and every original value is recorded. Turning the option off restores them exactly.
+
+It re-runs on the same rAF-throttled DOM-mutation and resize triggers as the top-bar measurement, so panels Facebook re-renders are fixed again. The number of panels adjusted is written to `app.log`.
+
 ## Navigation rules
 
 `isInternal(url)` decides what stays in the app:
@@ -79,5 +89,6 @@ Before 1.0.1 the folder was `~/Library/Application Support/Messenger Desktop`. O
 Facebook can change these at any time. If something breaks after a Facebook update, look here first:
 
 - `div[role="banner"]`: the top bar measured for Hide Facebook Header (`preload.js`)
+- chat panels being rounded and tall: how Compact Layout finds them (`preload.js`)
 - the `(N)` prefix in the page title: the dock badge (`main.js`, `page-title-updated`)
 - URL paths in `INTERNAL_PATHS`, `AUTH_PATHS` and `CALL_PATH` (`main.js`)

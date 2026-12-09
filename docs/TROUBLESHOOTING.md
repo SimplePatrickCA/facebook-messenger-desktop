@@ -30,6 +30,10 @@ This was fixed in 1.0.1. Check **Facebook Messenger → About** for your version
 
 Either way, a screenshot and the window size help when you report it. Also include the `header bar:` lines from `app.log` (**Help → Open Logs Folder**), which say how the bar was detected. The relevant code is described under "Hide Facebook Header" in [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## Layout looks broken or panels are cut off
+
+Press **⇧⌘L** to turn off Compact Layout. If that fixes it, a Facebook update has changed how its panels are built. Send the `compact layout:` lines from `app.log` (**Help → Open Logs Folder**) with a screenshot. If the page doesn't fit the window, see the next section too.
+
 ## No notifications
 
 - Check **System Settings → Notifications → Facebook Messenger** and make sure notifications are allowed.

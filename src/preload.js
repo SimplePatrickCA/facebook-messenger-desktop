@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('messengerDesktop', {
   if (window.top !== window) return; // main frame only
 
   let last = '';
+  let lastTopPx = 0;
   let queued = false;
   let cachedBar = null; // the element that actually draws the bar
 
@@ -55,6 +56,8 @@ contextBridge.exposeInMainWorld('messengerDesktop', {
   function report(force) {
     queued = false;
     const m = measure();
+    lastTopPx = m.px;
+    runCompact();
     const key = m.px + m.how;
     if (force || key !== last) {
       last = key;
@@ -68,8 +71,102 @@ contextBridge.exposeInMainWorld('messengerDesktop', {
     requestAnimationFrame(() => report(false));
   }
 
+  // ---------- Compact layout ----------
+  // Facebook draws chats as rounded "cards" inside padded wrappers with gaps
+  // between them. Class names are obfuscated, so find the cards by shape:
+  // probe a few points, walk up to the first large rounded element, then
+  // square it off and remove the padding/gaps of the wrappers around it.
+  // Only inline styles are touched, and every change is recorded so turning
+  // the option off restores the original look exactly.
+  let compactOn = false;
+  const changed = []; // { el, prop, value, priority } originals to restore
+  const MAX_SPACING = 32; // never remove larger spacing (e.g. room reserved for the top bar)
+
+  function setStyle(el, prop, value) {
+    const key = prop;
+    if (!changed.some((c) => c.el === el && c.prop === key)) {
+      changed.push({ el, prop: key, value: el.style.getPropertyValue(key), priority: el.style.getPropertyPriority(key) });
+    }
+    if (el.style.getPropertyValue(key) !== value || el.style.getPropertyPriority(key) !== 'important') {
+      el.style.setProperty(key, value, 'important');
+    }
+  }
+
+  function isCard(el) {
+    const cs = getComputedStyle(el);
+    const radius = parseFloat(cs.borderTopLeftRadius) || 0;
+    if (radius < 6 && el.style.getPropertyValue('border-radius') !== '0px') return false;
+    const r = el.getBoundingClientRect();
+    return r.width >= 120 && r.height >= window.innerHeight * 0.4; // tall panels; narrow ones count too
+  }
+
+  function findCards(topPx) {
+    const cards = new Set();
+    const ys = [topPx + 90, topPx + (window.innerHeight - topPx) / 2];
+    const xs = [0.12, 0.3, 0.5, 0.7, 0.9].map((f) => window.innerWidth * f);
+    for (const y of ys) {
+      for (const x of xs) {
+        let el = document.elementFromPoint(x, y);
+        while (el && el !== document.body && el !== document.documentElement) {
+          if (isCard(el)) { cards.add(el); break; }
+          el = el.parentElement;
+        }
+      }
+    }
+    return [...cards];
+  }
+
+  function compactPass(topPx) {
+    if (!compactOn || !/^\/messages/.test(location.pathname)) return 0;
+    const cards = findCards(topPx);
+    for (const card of cards) {
+      setStyle(card, 'border-radius', '0px');
+      setStyle(card, 'margin', '0px');
+      for (let p = card.parentElement; p && p !== document.body; p = p.parentElement) {
+        const cs = getComputedStyle(p);
+        for (const side of ['top', 'right', 'bottom', 'left']) {
+          const v = parseFloat(cs.getPropertyValue(`padding-${side}`)) || 0;
+          if (v > 0 && v <= MAX_SPACING) setStyle(p, `padding-${side}`, '0px');
+        }
+        if (/flex|grid/.test(cs.display)) {
+          for (const g of ['row-gap', 'column-gap']) {
+            const v = parseFloat(cs.getPropertyValue(g)) || 0;
+            if (v > 1 && v <= MAX_SPACING) setStyle(p, g, '1px'); // 1px hairline between panels
+          }
+        }
+        const rad = parseFloat(cs.borderTopLeftRadius) || 0;
+        if (rad > 0 && rad <= MAX_SPACING) setStyle(p, 'border-radius', '0px');
+      }
+    }
+    return cards.length;
+  }
+
+  function restoreCompact() {
+    for (const c of changed.splice(0)) {
+      if (c.value) c.el.style.setProperty(c.prop, c.value, c.priority);
+      else c.el.style.removeProperty(c.prop);
+    }
+  }
+
+  let lastCards = -1;
+  function runCompact() {
+    const n = compactPass(lastTopPx);
+    if (n !== lastCards) {
+      lastCards = n;
+      ipcRenderer.send('md:compact-status', n);
+    }
+  }
+
+  ipcRenderer.on('md:compact', (_e, on) => {
+    compactOn = Boolean(on);
+    if (!compactOn) restoreCompact();
+    lastCards = -1;
+    requestAnimationFrame(runCompact);
+  });
+
   window.addEventListener('DOMContentLoaded', () => {
     report(true);
+    runCompact();
     new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
   });
   // Resize also fires on zoom changes; always re-send so the offset tracks the zoom.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.4 (2026-12-09)
+
+- **Compact Layout** (on by default, View menu or ⇧⌘L): removes the borders, padding and rounded corners around Facebook's chat panels, so the chat list and conversation fill the window edge to edge. A 1px line separates the panels. Turning it off restores Facebook's original look.
+- `app.log` records how many panels Compact Layout adjusted.
+
 ## 1.0.3 (2026-12-09)
 
 - **Chats only, like messenger.com.** Once you're logged in, Facebook's home page, Marketplace, profiles, Groups and so on can no longer be opened inside the app. Facebook's home or news feed sends you back to chats. Other Facebook pages open in your browser, and the app goes back to the chat you were in. Facebook changes pages without a full reload, so the app now watches those in-page changes too.
