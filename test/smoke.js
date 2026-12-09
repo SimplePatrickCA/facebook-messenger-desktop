@@ -1,4 +1,4 @@
-// Smoke test for Messenger Desktop. Runs the real main process against a local
+// Smoke test for Facebook Messenger. Runs the real main process against a local
 // mock page that copies Facebook's layout pattern (fixed top bar + content sized
 // below it), so it works offline and without a Facebook account.
 //
@@ -52,9 +52,9 @@ assert.strictEqual(m.unwrapLink('https://example.com/'), 'https://example.com/')
 
 const ua = m.cleanUserAgent(
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) ' +
-    'MessengerDesktop/1.0.1 Chrome/142.0.0.0 Electron/45.2.1 Safari/537.36',
+    'FacebookMessenger/1.0.1 Chrome/142.0.0.0 Electron/45.2.1 Safari/537.36',
 );
-assert.ok(!/Electron|Desktop/.test(ua), 'user agent still has app tokens: ' + ua);
+assert.ok(!/Electron|FacebookMessenger/.test(ua), 'user agent still has app tokens: ' + ua);
 console.log('ok  URL rules and user agent');
 
 // ---------- layout against the mock page ----------

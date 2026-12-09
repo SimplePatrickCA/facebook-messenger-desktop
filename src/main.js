@@ -66,6 +66,21 @@ function loadSettings() {
   }
 }
 
+// Until 1.0.1 the app was called "Messenger Desktop". Carry its window/zoom
+// settings over. The login can't be carried over: macOS keys the cookie
+// encryption to the app name, so a one-time re-login is needed.
+function migrateOldSettings() {
+  try {
+    const oldFile = path.join(app.getPath('appData'), 'Messenger Desktop', 'settings.json');
+    if (!fs.existsSync(settingsFile()) && fs.existsSync(oldFile)) {
+      fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
+      fs.copyFileSync(oldFile, settingsFile());
+    }
+  } catch (err) {
+    console.error('Could not migrate old settings:', err);
+  }
+}
+
 function saveSettings() {
   try {
     fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
@@ -478,7 +493,7 @@ function buildAppMenu() {
               type: 'warning',
               buttons: ['Cancel', 'Clear Data'],
               defaultId: 0,
-              message: 'Log out and clear all Messenger Desktop data?',
+              message: 'Log out and clear all Facebook Messenger data?',
               detail: 'This removes cookies, cache and local storage for this app only.',
             });
             if (response === 1) {
@@ -588,9 +603,9 @@ function showMainWindow() {
 
 // ---------- app lifecycle ----------
 
-app.setName('Messenger Desktop');
+app.setName('Facebook Messenger');
 app.setAboutPanelOptions({
-  applicationName: 'Messenger Desktop',
+  applicationName: 'Facebook Messenger',
   applicationVersion: app.getVersion(),
   credits: 'Unofficial wrapper around facebook.com/messages. Not affiliated with or endorsed by Meta.',
 });
@@ -601,6 +616,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', showMainWindow);
 
   app.whenReady().then(() => {
+    migrateOldSettings();
     loadSettings();
     ipcMain.on('md:focus', showMainWindow);
     ipcMain.on('md:header-height', (event, px) => {

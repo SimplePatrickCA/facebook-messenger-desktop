@@ -1,29 +1,29 @@
 # Troubleshooting
 
-## "Messenger Desktop can't be opened" / "unidentified developer"
+## "Facebook Messenger can't be opened" / "unidentified developer"
 
 The app isn't notarized. Clear the download quarantine flag once:
 
 ```sh
-xattr -dr com.apple.quarantine "/Applications/Messenger Desktop.app"
+xattr -dr com.apple.quarantine "/Applications/Facebook Messenger.app"
 ```
 
 Or try to open it, then go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
-## "Messenger Desktop is damaged and can't be opened"
+## "Facebook Messenger is damaged and can't be opened"
 
 First check that you downloaded the build for your Mac: **AppleSilicon** for M-series chips, **Intel** for Intel Macs (Apple menu → About This Mac). An Intel build will still run on Apple Silicon through Rosetta, but an Apple Silicon build won't run on an Intel Mac at all.
 
 On Apple Silicon this message can also mean the code signature is missing or broken. Re-sign it locally:
 
 ```sh
-codesign --force --deep --sign - "/Applications/Messenger Desktop.app"
-xattr -dr com.apple.quarantine "/Applications/Messenger Desktop.app"
+codesign --force --deep --sign - "/Applications/Facebook Messenger.app"
+xattr -dr com.apple.quarantine "/Applications/Facebook Messenger.app"
 ```
 
 ## Two scrollbars, or the page doesn't fit the window
 
-This was fixed in 1.0.1. Check **Messenger Desktop → About** for your version. If you're on 1.0.1 or later and still see it:
+This was fixed in 1.0.1. Check **Facebook Messenger → About** for your version. If you're on 1.0.1 or later and still see it:
 
 1. Press **⇧⌘H** to turn off Hide Facebook Header.
 2. If the problem goes away, the top-bar detection is misjudging Facebook's current layout. If it stays, it's Facebook's own page (it would look the same in Chrome at that window size).
@@ -32,7 +32,7 @@ Either way, a screenshot and the window size help when you report it. The releva
 
 ## No notifications
 
-- Check **System Settings → Notifications → Messenger Desktop** and make sure notifications are allowed.
+- Check **System Settings → Notifications → Facebook Messenger** and make sure notifications are allowed.
 - Focus modes and Do Not Disturb suppress them.
 - Facebook needs its own notification setting on too. In the Messages page, check the chat settings (gear or ⋯ menu) for desktop notifications or sounds.
 - Closing the window is fine, because the app keeps running. Quitting (⌘Q) stops notifications.
@@ -43,7 +43,7 @@ The badge is read from the page title's `(N)` prefix. If Facebook stops putting 
 
 ## Camera, microphone or screen sharing doesn't work
 
-Check **System Settings → Privacy & Security → Camera / Microphone / Screen & System Audio Recording** and allow Messenger Desktop. Restart the app after changing screen-recording permission.
+Check **System Settings → Privacy & Security → Camera / Microphone / Screen & System Audio Recording** and allow Facebook Messenger. Restart the app after changing screen-recording permission.
 
 ## Stuck on login, or a checkpoint/2FA page opens in the browser
 
@@ -54,7 +54,7 @@ Login and security-check pages are meant to stay in the app. If one opens in you
 App menu → **Log Out and Clear Data…** clears the login, cookies and cache. To also reset window size, zoom and settings, quit the app and delete:
 
 ```
-~/Library/Application Support/Messenger Desktop
+~/Library/Application Support/Facebook Messenger
 ```
 
 ## A Facebook page I want opens in the browser

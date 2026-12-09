@@ -1,6 +1,6 @@
 {
-  "name": "messenger-desktop",
-  "productName": "Messenger Desktop",
+  "name": "facebook-messenger-desktop",
+  "productName": "Facebook Messenger",
   "version": "1.0.1",
   "description": "Unofficial macOS desktop wrapper for Facebook Messenger (facebook.com/messages)",
   "main": "src/main.js",
@@ -27,7 +27,7 @@
   },
   "build": {
     "appId": "local.patrick.messenger-desktop",
-    "productName": "Messenger Desktop",
+    "productName": "Facebook Messenger",
     "copyright": "Unofficial wrapper. Not affiliated with Meta.",
     "files": [
       "src/**/*",
@@ -49,14 +49,14 @@
       "darkModeSupport": true,
       "minimumSystemVersion": "12.0",
       "extendInfo": {
-        "NSCameraUsageDescription": "Messenger Desktop needs camera access for video calls.",
-        "NSMicrophoneUsageDescription": "Messenger Desktop needs microphone access for voice and video calls and voice messages.",
-        "NSScreenCaptureUsageDescription": "Messenger Desktop needs screen recording access to share your screen during calls."
+        "NSCameraUsageDescription": "Facebook Messenger needs camera access for video calls.",
+        "NSMicrophoneUsageDescription": "Facebook Messenger needs microphone access for voice and video calls and voice messages.",
+        "NSScreenCaptureUsageDescription": "Facebook Messenger needs screen recording access to share your screen during calls."
       },
-      "artifactName": "Messenger-Desktop-${version}-mac-${arch}.${ext}"
+      "artifactName": "Facebook-Messenger-${version}-mac-${arch}.${ext}"
     },
     "dmg": {
-      "artifactName": "Messenger-Desktop-${version}-mac-${arch}.${ext}"
+      "artifactName": "Facebook-Messenger-${version}-mac-${arch}.${ext}"
     }
   }
 }

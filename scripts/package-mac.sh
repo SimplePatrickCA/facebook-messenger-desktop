@@ -2,8 +2,8 @@
 # Sign and package the unpacked apps from `electron-builder --mac dir --arm64 --x64`
 # into separate Apple Silicon and Intel downloads:
 #
-#   release/Messenger-Desktop-AppleSilicon.dmg   release/Messenger-Desktop-AppleSilicon.zip
-#   release/Messenger-Desktop-Intel.dmg          release/Messenger-Desktop-Intel.zip
+#   release/Facebook-Messenger-AppleSilicon.dmg   release/Facebook-Messenger-AppleSilicon.zip
+#   release/Facebook-Messenger-Intel.dmg          release/Facebook-Messenger-Intel.zip
 #   release/SHA256SUMS.txt
 #
 # Asset names carry no version on purpose, so the README can link to
@@ -14,7 +14,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-APP_NAME="Messenger Desktop"
+APP_NAME="Facebook Messenger"
 OUT=release
 rm -rf "$OUT"
 mkdir -p "$OUT"
@@ -45,7 +45,7 @@ check_arch() { # <binary> <expected arch>
 for t in "${TARGETS[@]}"; do
   IFS='|' read -r dir label arch <<<"$t"
   app="$dir/$APP_NAME.app"
-  base="$OUT/Messenger-Desktop-$label"
+  base="$OUT/Facebook-Messenger-$label"
   [[ -d "$app" ]] || { echo "error: $app not found; run electron-builder first" >&2; exit 1; }
 
   echo "==> $label ($arch)"
@@ -75,5 +75,5 @@ for t in "${TARGETS[@]}"; do
   fi
 done
 
-(cd "$OUT" && shasum -a 256 Messenger-Desktop-* > SHA256SUMS.txt 2>/dev/null || sha256sum Messenger-Desktop-* > SHA256SUMS.txt)
+(cd "$OUT" && shasum -a 256 Facebook-Messenger-* > SHA256SUMS.txt 2>/dev/null || sha256sum Facebook-Messenger-* > SHA256SUMS.txt)
 ls -lh "$OUT"

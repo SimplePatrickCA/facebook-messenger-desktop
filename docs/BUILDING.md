@@ -55,7 +55,7 @@ This runs electron-builder for both architectures (`dist/mac-arm64/` and `dist/m
 
    ```sh
    git tag v1.2.3 && git push origin main v1.2.3
-   gh release create v1.2.3 release/* --title "Messenger Desktop v1.2.3" --notes-file <notes.md>
+   gh release create v1.2.3 release/* --title "Facebook Messenger v1.2.3" --notes-file <notes.md>
    ```
 
 ### Release assets
@@ -64,8 +64,8 @@ Each architecture is a separate download, so nobody installs the wrong one:
 
 | File | For |
 |---|---|
-| `Messenger-Desktop-AppleSilicon.zip` (`.dmg` when built on a Mac) | Apple Silicon Macs (M1 and newer), arm64 only |
-| `Messenger-Desktop-Intel.zip` (`.dmg` when built on a Mac) | Intel Macs, x86_64 only |
+| `Facebook-Messenger-AppleSilicon.zip` (`.dmg` when built on a Mac) | Apple Silicon Macs (M1 and newer), arm64 only |
+| `Facebook-Messenger-Intel.zip` (`.dmg` when built on a Mac) | Intel Macs, x86_64 only |
 | `SHA256SUMS.txt` | Checksums |
 
 The file names have no version number on purpose. That lets the README link to `releases/latest/download/<file>`, which always gets the newest release. Keep these names when uploading. `scripts/package-mac.sh` checks each binary's CPU architecture before packaging, so a mix-up fails the build instead of shipping.
@@ -75,7 +75,7 @@ The file names have no version number on purpose. That lets the README link to `
 The app isn't notarized (that needs a paid Apple Developer ID). It does need at least an **ad-hoc** signature: Apple Silicon refuses to launch an arm64 app with a missing or broken signature, and packaging modifies Electron's original one. `package-mac.sh` takes care of this. To re-sign an installed copy by hand:
 
 ```sh
-codesign --force --deep --sign - "/Applications/Messenger Desktop.app"
+codesign --force --deep --sign - "/Applications/Facebook Messenger.app"
 ```
 
 ## Icon

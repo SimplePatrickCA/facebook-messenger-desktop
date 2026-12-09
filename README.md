@@ -1,6 +1,6 @@
-# Messenger Desktop (unofficial)
+# Facebook Messenger for Mac (unofficial)
 
-A small macOS app that wraps Facebook Messenger's web version in its own window, with a dock icon, badge and native notifications.
+An unofficial macOS app that wraps Facebook Messenger's web version in its own window, with a dock icon, badge and native notifications.
 
 Meta discontinued the official Messenger desktop app in December 2025 and retired messenger.com in April 2026. Web messaging now lives at **facebook.com/messages**, so this app loads that page. It is not affiliated with or endorsed by Meta.
 
@@ -10,27 +10,29 @@ Pick the build that matches your Mac. Not sure which you have? Apple menu → **
 
 | Your Mac | Download |
 |---|---|
-| **Apple Silicon** (M1 and newer, 2020+) | [Messenger-Desktop-AppleSilicon.zip](https://github.com/SimplePatrickCA/facebook-messenger-desktop/releases/latest/download/Messenger-Desktop-AppleSilicon.zip) |
-| **Intel** (older Macs) | [Messenger-Desktop-Intel.zip](https://github.com/SimplePatrickCA/facebook-messenger-desktop/releases/latest/download/Messenger-Desktop-Intel.zip) |
+| **Apple Silicon** (M1 and newer, 2020+) | [Facebook-Messenger-AppleSilicon.zip](https://github.com/SimplePatrickCA/facebook-messenger-desktop/releases/latest/download/Facebook-Messenger-AppleSilicon.zip) |
+| **Intel** (older Macs) | [Facebook-Messenger-Intel.zip](https://github.com/SimplePatrickCA/facebook-messenger-desktop/releases/latest/download/Facebook-Messenger-Intel.zip) |
 
 These links always point at the latest release. Older versions are on the [Releases](https://github.com/SimplePatrickCA/facebook-messenger-desktop/releases) page.
 
 ## Install
 
-1. Unzip the download and move **Messenger Desktop.app** into `/Applications`.
+1. Unzip the download and move **Facebook Messenger.app** into `/Applications`.
 2. The app is ad-hoc signed but not notarized, so Gatekeeper blocks the first launch. Clear the download quarantine flag once:
 
    ```sh
-   xattr -dr com.apple.quarantine "/Applications/Messenger Desktop.app"
+   xattr -dr com.apple.quarantine "/Applications/Facebook Messenger.app"
    ```
 
    Or open it, dismiss the warning, then go to **System Settings → Privacy & Security** and click **Open Anyway**.
 3. Log in with your Facebook account. The session is kept in the app's own storage and is separate from your browser.
 
+Upgrading from an earlier build called **Messenger Desktop**? Delete `Messenger Desktop.app` from Applications. Your window and zoom settings carry over, but you'll need to log in once more.
+
 If macOS says the app "is damaged", you probably have the wrong build for your Mac, or the signature got stripped. Check that the build matches your chip, then re-sign it locally:
 
 ```sh
-codesign --force --deep --sign - "/Applications/Messenger Desktop.app"
+codesign --force --deep --sign - "/Applications/Facebook Messenger.app"
 ```
 
 ## Features
