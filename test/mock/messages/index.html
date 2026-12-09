@@ -2,17 +2,22 @@
 /* Mimics facebook.com/messages (Dec 2026):
    - role="banner" is a zero-height wrapper around a fixed bar; layout reserves --header-height
    - the page forces a scrollbar (overflow-y: scroll), leaving an empty gutter on the right
-   - chats are rounded "cards" inside padded flex wrappers with gaps between them */
+   - chats are rounded "cards" inside padded flex wrappers with gaps between them,
+     sized with fixed calc() heights, and the conversation card holds a second
+     rounded, themed chat area (with the composer at its bottom) */
 :root{--header-height:56px}
 html{overflow-y:scroll}
 body{margin:0;font:14px system-ui;background:#18191a;color:#e4e6eb}
 #bar{position:fixed;top:0;left:0;right:0;height:var(--header-height);background:#3b5998;display:flex;align-items:center;padding-left:16px;font-weight:bold;z-index:5}
 .page{padding-top:var(--header-height);height:100vh;box-sizing:border-box}
-.wrap{height:100%;box-sizing:border-box;padding:16px;display:flex;gap:16px}
+.wrap{height:100%;box-sizing:border-box;padding:16px;display:flex;gap:16px;align-items:flex-start}
+.shell{margin-left:6px}
 .rail{width:56px;flex:none}
 .card{background:#242526;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;margin:2px}
-#inbox{width:340px;flex:none}
-#convo{flex:1}
+#inbox{width:340px;flex:none;height:calc(100vh - var(--header-height) - 32px)}
+#convo{flex:1;height:calc(100vh - var(--header-height) - 32px);margin-bottom:8px}
+#thread{flex:1;background:#7a4e3a;border-radius:12px;display:flex;flex-direction:column;justify-content:flex-end}
+#composer{height:52px;background:#5c3a2b;display:flex;align-items:center;padding-left:12px}
 .head{font-size:22px;font-weight:bold;padding:14px 16px}
 .list{flex:1;overflow-y:auto;padding:0 8px}
 .row{height:64px;border-bottom:1px solid #333;display:flex;align-items:center;padding-left:8px}
@@ -21,8 +26,8 @@ body{margin:0;font:14px system-ui;background:#18191a;color:#e4e6eb}
 <div role="banner"><div id="bar">FACEBOOK TOP BAR (should be hidden)</div></div>
 <div class="page"><div class="wrap">
   <div class="rail"></div>
-  <div class="card" id="inbox"><div class="head">Chats</div><div class="list" id="list"></div></div>
-  <div class="card" id="convo"><div class="head">No chats selected</div></div>
+  <div class="shell"><div class="card" id="inbox"><div class="head">Chats</div><div class="list" id="list"></div></div></div>
+  <div class="card" id="convo"><div id="thread"><div class="head">Chat</div><div style="flex:1"></div><div id="composer">Message</div></div></div>
 </div></div>
 <div class="edge">right edge</div>
 <script>for(let i=0;i<30;i++){const d=document.createElement('div');d.className='row';d.textContent='Conversation '+(i+1);list.appendChild(d)}</script>

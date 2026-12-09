@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.5 (2026-12-09)
+
+- Fixed: Compact Layout left a strip below (and beside) the conversation panel, with rounded corners. Facebook nests a rounded, themed chat area inside the panel, and the app stopped at that inner element. It also gives panels a fixed height, which ended short of the window bottom. The app now handles every panel in the chain, removes margins around them as well as padding, and stretches anything that stops short of the bottom to the window edge.
+
 ## 1.0.4 (2026-12-09)
 
 - **Compact Layout** (on by default, View menu or ⇧⌘L): removes the borders, padding and rounded corners around Facebook's chat panels, so the chat list and conversation fill the window edge to edge. A 1px line separates the panels. Turning it off restores Facebook's original look.

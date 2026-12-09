@@ -38,9 +38,10 @@ If the bar isn't found, or isn't pinned to the top, or has an implausible height
 
 Facebook draws the chat list and conversation as rounded "cards" inside padded flex wrappers with gaps between them. The class names are obfuscated and change with every Facebook deploy, so `preload.js` finds the cards by shape instead:
 
-1. It probes a grid of points with `document.elementFromPoint` and walks up from each hit to the first element that is rounded (radius ≥ 6px), at least 120px wide and 40% of the window tall. Those elements are the panels.
-2. On each panel it sets `border-radius` and `margin` to 0. On each ancestor up to `<body>`, it removes padding and rounded corners of up to 32px, and turns flex/grid gaps of up to 32px into a 1px hairline. Larger spacing, such as the room reserved for the top bar, is left alone.
-3. Only inline styles are changed, and every original value is recorded. Turning the option off restores them exactly.
+1. It probes a grid of points with `document.elementFromPoint`, including one near the bottom, and walks up from each hit to `<body>`. *Every* element on the way that is rounded (radius ≥ 6px), at least 120px wide and 40% of the window tall counts as a panel. Facebook nests panels (a themed chat area inside the conversation panel), and stopping at the first one misses the outer one.
+2. For each panel and every ancestor, it removes margins of up to 32px and rounded corners. It also removes padding of up to 32px on the ancestors (a panel's own padding belongs to its content), and turns flex/grid gaps of up to 32px into a 1px hairline. Larger spacing, such as the room reserved for the top bar, is left alone.
+3. Facebook gives panels a fixed height (`100vh` minus the spacing that was just removed). Anything in a panel's chain that stops short of the window bottom (by up to 96px) gets `height: calc(100vh - <top>px)`, outermost first, so it keeps tracking the window size.
+4. Only inline styles are changed, and every original value is recorded. Turning the option off restores them exactly.
 
 It re-runs on the same rAF-throttled DOM-mutation and resize triggers as the top-bar measurement, so panels Facebook re-renders are fixed again. The number of panels adjusted is written to `app.log`.
 

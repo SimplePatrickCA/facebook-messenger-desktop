@@ -121,6 +121,9 @@ async function check(label, { expectHidden, expectCompact = true }) {
       return { left: Math.round(r.left), top: Math.round(r.top), bottom: Math.round(r.bottom),
         radius: getComputedStyle(document.getElementById('inbox')).borderTopLeftRadius }; })(),
     convoRight: Math.round(document.getElementById('convo').getBoundingClientRect().right),
+    convoBottom: Math.round(document.getElementById('convo').getBoundingClientRect().bottom),
+    composerBottom: Math.round(document.getElementById('composer').getBoundingClientRect().bottom),
+    threadRadius: getComputedStyle(document.getElementById('thread')).borderBottomLeftRadius,
     width: document.documentElement.clientWidth,
   })`);
   const view = mainView.getBounds();
@@ -136,9 +139,14 @@ async function check(label, { expectHidden, expectCompact = true }) {
     assert.strictEqual(page.inbox.left, 57, `${label}: gap left of the chat panel (rail 56px + 1px divider)`);
     assert.strictEqual(page.inbox.bottom, page.inner, `${label}: gap below the chat panel`);
     assert.strictEqual(page.convoRight, page.width, `${label}: gap right of the conversation panel`);
+    assert.strictEqual(page.convoBottom, page.inner, `${label}: gap below the conversation panel`);
+    assert.strictEqual(page.composerBottom, page.inner, `${label}: gap below the message composer`);
+    assert.strictEqual(page.threadRadius, '0px', `${label}: chat area still has rounded corners`);
   } else {
     assert.strictEqual(page.inbox.radius, '12px', `${label}: original rounded corners not restored`);
     assert.ok(page.inbox.top > page.barBottom, `${label}: original spacing not restored`);
+    assert.ok(page.convoBottom < page.inner, `${label}: original bottom spacing not restored`);
+    assert.strictEqual(page.threadRadius, '12px', `${label}: chat area corners not restored`);
   }
   if (expectHidden) {
     const hiddenPx = Math.round(page.barBottom * wc.getZoomFactor());

@@ -100,42 +100,72 @@ contextBridge.exposeInMainWorld('messengerDesktop', {
     return r.width >= 120 && r.height >= window.innerHeight * 0.4; // tall panels; narrow ones count too
   }
 
+  // Every panel-like element on the way up from each probe point, not just the
+  // first: Facebook nests rounded elements (e.g. a themed chat area inside the
+  // conversation panel), and the outer one is the one that leaves the gaps.
   function findCards(topPx) {
     const cards = new Set();
-    const ys = [topPx + 90, topPx + (window.innerHeight - topPx) / 2];
+    const ys = [topPx + 90, topPx + (window.innerHeight - topPx) / 2, window.innerHeight - 60];
     const xs = [0.12, 0.3, 0.5, 0.7, 0.9].map((f) => window.innerWidth * f);
     for (const y of ys) {
       for (const x of xs) {
-        let el = document.elementFromPoint(x, y);
-        while (el && el !== document.body && el !== document.documentElement) {
-          if (isCard(el)) { cards.add(el); break; }
-          el = el.parentElement;
+        for (let el = document.elementFromPoint(x, y); el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+          if (isCard(el)) cards.add(el);
         }
       }
     }
     return [...cards];
   }
 
+  function chainFromBody(el) {
+    const chain = [];
+    for (let p = el; p && p !== document.body && p !== document.documentElement; p = p.parentElement) chain.unshift(p);
+    return chain; // outermost first
+  }
+
   function compactPass(topPx) {
     if (!compactOn || !/^\/messages/.test(location.pathname)) return 0;
     const cards = findCards(topPx);
+    const cardSet = new Set(cards);
+
     for (const card of cards) {
-      setStyle(card, 'border-radius', '0px');
-      setStyle(card, 'margin', '0px');
-      for (let p = card.parentElement; p && p !== document.body; p = p.parentElement) {
-        const cs = getComputedStyle(p);
+      for (const el of chainFromBody(card)) {
+        const cs = getComputedStyle(el);
+        const isPanel = cardSet.has(el);
         for (const side of ['top', 'right', 'bottom', 'left']) {
-          const v = parseFloat(cs.getPropertyValue(`padding-${side}`)) || 0;
-          if (v > 0 && v <= MAX_SPACING) setStyle(p, `padding-${side}`, '0px');
+          // Margins around panels and their wrappers; padding only on wrappers
+          // (a panel's own padding belongs to its content).
+          const m = parseFloat(cs.getPropertyValue(`margin-${side}`)) || 0;
+          if (m > 0 && m <= MAX_SPACING) setStyle(el, `margin-${side}`, '0px');
+          if (!isPanel) {
+            const pad = parseFloat(cs.getPropertyValue(`padding-${side}`)) || 0;
+            if (pad > 0 && pad <= MAX_SPACING) setStyle(el, `padding-${side}`, '0px');
+          }
         }
         if (/flex|grid/.test(cs.display)) {
           for (const g of ['row-gap', 'column-gap']) {
             const v = parseFloat(cs.getPropertyValue(g)) || 0;
-            if (v > 1 && v <= MAX_SPACING) setStyle(p, g, '1px'); // 1px hairline between panels
+            if (v > 1 && v <= MAX_SPACING) setStyle(el, g, '1px'); // 1px hairline between panels
           }
         }
-        const rad = parseFloat(cs.borderTopLeftRadius) || 0;
-        if (rad > 0 && rad <= MAX_SPACING) setStyle(p, 'border-radius', '0px');
+        const rad = Math.max(...['top-left', 'top-right', 'bottom-left', 'bottom-right']
+          .map((c) => parseFloat(cs.getPropertyValue(`border-${c}-radius`)) || 0));
+        if ((rad > 0 && rad <= MAX_SPACING) || isPanel) setStyle(el, 'border-radius', '0px');
+      }
+    }
+
+    // Facebook sizes panels with a fixed height (100vh minus the spacing we just
+    // removed), which leaves a strip at the bottom. Stretch anything in a panel's
+    // chain that stops short of the window bottom, outermost first, using a calc
+    // so it keeps tracking the window size.
+    for (const card of cards) {
+      for (const el of chainFromBody(card)) {
+        const r = el.getBoundingClientRect();
+        const short = window.innerHeight - r.bottom;
+        if (short > 0.5 && short <= MAX_SPACING * 3) {
+          setStyle(el, 'height', `calc(100vh - ${Math.round(r.top)}px)`);
+          setStyle(el, 'max-height', 'none');
+        }
       }
     }
     return cards.length;
