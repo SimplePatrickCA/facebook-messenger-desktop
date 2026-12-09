@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2 (2026-12-09)
+
+- Fixed: after entering a two-factor (MFA) code, Facebook could redirect to a page the app didn't recognise, which opened in the browser instead of finishing the login in the app. Every Facebook page you reach while logged out, or from inside the login/MFA flow, now stays in the app.
+- Facebook pages sent to the browser are now logged (address only, without the query string) to `~/Library/Logs/Facebook Messenger/navigation.log`. Open the folder from **Help → Open Logs Folder**.
+
 ## 1.0.1 (2026-12-09)
 
 - Renamed the app from "Messenger Desktop" to "Facebook Messenger". Window and zoom settings carry over automatically. You need to log in once more, because macOS ties the saved login to the app's name.

@@ -40,6 +40,8 @@ If the bar isn't found, or isn't pinned to the top, or has an implausible height
 - Opens in the default browser: everything else, including other Facebook pages (profiles, Marketplace, feed).
 - `l.facebook.com/l.php?u=…` tracking links are unwrapped by `unwrapLink()` before opening.
 - New windows: call URLs (`/groupcall`, `/videocall`, …) open as in-app call windows. `/messages` links load in the main view. Anything else goes to the browser.
+- The login flow is the exception. While logged out (no `c_user` cookie), or when navigating *from* a login/MFA/checkpoint page (`AUTH_PATHS`, or hosts like `accountscenter.facebook.com` and `auth.meta.com`), every Facebook/Meta page stays in the app. Facebook's MFA redirects use paths that change often, and a fixed list missed some of them (fixed in 1.0.2). `shouldStayInApp(url, fromUrl, loggedIn)` makes the decision.
+- Facebook pages that are sent to the browser get logged to `~/Library/Logs/Facebook Messenger/navigation.log` (origin + path only; the query string can carry tokens). That helps spot pages that should be added to `INTERNAL_PATHS`.
 - After login Facebook lands on `/`. If the `c_user` login cookie exists, the app redirects to `/messages/`. The cookie check prevents a redirect loop on the logged-out home page.
 
 ## Notifications and badge
@@ -75,4 +77,4 @@ Facebook can change these at any time. If something breaks after a Facebook upda
 
 - `div[role="banner"]`: the top bar measured for Hide Facebook Header (`preload.js`)
 - the `(N)` prefix in the page title: the dock badge (`main.js`, `page-title-updated`)
-- URL paths in `INTERNAL_PATHS` and `CALL_PATH` (`main.js`)
+- URL paths in `INTERNAL_PATHS`, `AUTH_PATHS` and `CALL_PATH` (`main.js`)

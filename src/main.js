@@ -31,6 +31,7 @@ const INTERNAL_PATHS = [
   /^\/login/,
   /^\/checkpoint/,
   /^\/two_step_verification/,
+  /^\/two_factor/,
   /^\/auth_platform/,
   /^\/recover/,
   /^\/cookie/,
@@ -45,12 +46,17 @@ const INTERNAL_PATHS = [
   /^\/home\.php/,
 ];
 const CALL_PATH = /^\/(groupcall|videocall|messenger_call|rtc|call)/;
+// Pages that are part of logging in. Facebook's MFA/checkpoint flow redirects
+// through paths that change often, so anything Facebook opens *from* one of
+// these pages stays in the app instead of going to the browser.
+const AUTH_PATHS = /^\/(login|checkpoint|two_step_verification|two_factor|auth_platform|recover|cookie|privacy\/consent|confirm|approvals|security|device|save-device|r\.php|$)/;
 
 let mainWindow = null; // BaseWindow (native chrome only)
 let mainView = null;   // WebContentsView holding facebook.com
 let headerCssPx = 0;   // height of Facebook's top bar, reported by the preload
 let isQuitting = false;
 let lastUnread = 0;
+let loggedIn = false;   // tracks Facebook's c_user login cookie
 
 // ---------- persisted settings ----------
 
@@ -120,6 +126,48 @@ function isInternal(url) {
   return INTERNAL_PATHS.some((re) => re.test(u.pathname));
 }
 
+function isFacebookFamily(u) {
+  return Boolean(u && u.protocol === 'https:' && hostMatches(u.hostname, ['facebook.com', 'messenger.com', 'meta.com']));
+}
+
+function isAuthPage(url) {
+  const u = parse(url);
+  if (!u) return true; // empty/unknown starting page
+  if (['about:', 'data:'].includes(u.protocol)) return true; // first load, offline page
+  if (!isFacebookFamily(u)) return false;
+  if (!['www.facebook.com', 'facebook.com', 'web.facebook.com'].includes(u.hostname)) return true; // accountscenter., auth.meta.com, m., ...
+  return AUTH_PATHS.test(u.pathname);
+}
+
+// Decide whether a navigation from `fromUrl` to `url` stays in the app.
+function shouldStayInApp(url, fromUrl, isLoggedIn = loggedIn) {
+  if (isInternal(url)) return true;
+  const u = parse(url);
+  if (!isFacebookFamily(u)) return false;
+  // While logged out, or anywhere inside the login/MFA flow, keep every
+  // Facebook page in the app so the flow can finish wherever it redirects.
+  return !isLoggedIn || isAuthPage(fromUrl);
+}
+
+// Facebook pages sent to the browser are logged (origin + path only, never the
+// query string, which can carry tokens) to help add missing paths.
+function logExternalFacebook(url, fromUrl) {
+  const u = parse(url);
+  if (!isFacebookFamily(u)) return;
+  const f = parse(fromUrl);
+  const line = `${new Date().toISOString()} opened in browser: ${u.origin}${u.pathname}` +
+    ` (from ${f ? f.origin + f.pathname : 'unknown'}, loggedIn=${loggedIn})\n`;
+  try {
+    fs.mkdirSync(app.getPath('logs'), { recursive: true });
+    fs.appendFileSync(path.join(app.getPath('logs'), 'navigation.log'), line);
+  } catch { /* logging is best-effort */ }
+}
+
+function sendToBrowser(url, fromUrl) {
+  logExternalFacebook(url, fromUrl);
+  openExternal(url);
+}
+
 // Facebook wraps outbound links in l.facebook.com/l.php?u=<real url>
 function unwrapLink(url) {
   const u = parse(url);
@@ -186,6 +234,13 @@ function createWindow() {
   setupPermissions(ses);
   setupDownloads(ses);
 
+  const refreshLogin = () =>
+    ses.cookies.get({ url: 'https://www.facebook.com', name: 'c_user' })
+      .then((c) => { loggedIn = c.length > 0; })
+      .catch(() => {});
+  refreshLogin();
+  ses.cookies.on('changed', (_e, cookie) => { if (cookie.name === 'c_user') refreshLogin(); });
+
   mainWindow = new BaseWindow({
     ...settings.bounds,
     minWidth: 420,
@@ -233,9 +288,9 @@ function createWindow() {
   });
 
   wc.on('will-navigate', (event, url) => {
-    if (!isInternal(url)) {
+    if (!shouldStayInApp(url, wc.getURL())) {
       event.preventDefault();
-      openExternal(url);
+      sendToBrowser(url, wc.getURL());
     }
   });
 
@@ -265,15 +320,20 @@ function createWindow() {
     if (url === 'about:blank' || url === '') {
       return { action: 'allow' }; // some flows open a blank window then navigate it
     }
-    openExternal(url);
+    // Login/MFA pages that open a new window: keep them in the main window.
+    if (isFacebookFamily(u) && shouldStayInApp(url, wc.getURL())) {
+      wc.loadURL(url);
+      return { action: 'deny' };
+    }
+    sendToBrowser(url, wc.getURL());
     return { action: 'deny' };
   });
 
   wc.on('did-create-window', (child) => {
     child.webContents.on('will-navigate', (event, url) => {
-      if (!isInternal(url)) {
+      if (!shouldStayInApp(url, child.webContents.getURL())) {
         event.preventDefault();
-        openExternal(url);
+        sendToBrowser(url, child.webContents.getURL());
         if (child.webContents.getURL() === 'about:blank') child.close();
       }
     });
@@ -573,6 +633,10 @@ function buildAppMenu() {
       role: 'help',
       submenu: [
         {
+          label: 'Open Logs Folder',
+          click: () => shell.openPath(app.getPath('logs')),
+        },
+        {
           label: 'Messenger Help Center',
           click: () => shell.openExternal('https://www.facebook.com/help/messenger-app'),
         },
@@ -646,4 +710,4 @@ if (!app.requestSingleInstanceLock()) {
   });
 }
 
-module.exports = { isInternal, unwrapLink, cleanUserAgent, _state: () => ({ mainWindow, mainView, settings, headerCssPx }) }; // for tests
+module.exports = { isInternal, shouldStayInApp, unwrapLink, cleanUserAgent, _state: () => ({ mainWindow, mainView, settings, headerCssPx }) }; // for tests

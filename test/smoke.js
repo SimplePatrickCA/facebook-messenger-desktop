@@ -44,6 +44,25 @@ const external = [
 for (const u of internal) assert.ok(m.isInternal(u), 'should stay in app: ' + u);
 for (const u of external) assert.ok(!m.isInternal(u), 'should open in browser: ' + u);
 
+// Login/MFA flow: wherever Facebook redirects during login stays in the app.
+const FB = 'https://www.facebook.com';
+const flow = [
+  // [to, from, loggedIn, expected]
+  [FB + '/some_new_mfa_step/?x=1', FB + '/two_step_verification/two_factor/', true, true],
+  [FB + '/some_new_mfa_step/', FB + '/checkpoint/?next', true, true],
+  [FB + '/some_new_mfa_step/', FB + '/auth_platform/codesubmit/', false, true],
+  [FB + '/unknown_page/', 'https://accountscenter.facebook.com/x', true, true],
+  [FB + '/zuck', FB + '/', false, true],                // logged out: everything Facebook stays
+  [FB + '/zuck', FB + '/messages/t/1', true, false],    // logged in, from chats: profile -> browser
+  [FB + '/marketplace/', FB + '/messages/', true, false],
+  ['https://www.google.com/', FB + '/login/', false, false], // non-Facebook sites always -> browser
+  ['https://www.google.com/', FB + '/messages/', true, false],
+  [FB + '/messages/t/2', FB + '/messages/t/1', true, true],
+];
+for (const [to, from, li, want] of flow) {
+  assert.strictEqual(m.shouldStayInApp(to, from, li), want, `shouldStayInApp(${to}, from ${from}, loggedIn=${li})`);
+}
+
 assert.strictEqual(
   m.unwrapLink('https://l.facebook.com/l.php?u=https%3A%2F%2Fexample.com%2Fa%3Fb%3D1&h=AT0'),
   'https://example.com/a?b=1',
@@ -55,7 +74,7 @@ const ua = m.cleanUserAgent(
     'FacebookMessenger/1.0.1 Chrome/142.0.0.0 Electron/45.2.1 Safari/537.36',
 );
 assert.ok(!/Electron|FacebookMessenger/.test(ua), 'user agent still has app tokens: ' + ua);
-console.log('ok  URL rules and user agent');
+console.log('ok  URL rules, login-flow navigation and user agent');
 
 // ---------- layout against the mock page ----------
 

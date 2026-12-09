@@ -45,9 +45,14 @@ The badge is read from the page title's `(N)` prefix. If Facebook stops putting 
 
 Check **System Settings → Privacy & Security → Camera / Microphone / Screen & System Audio Recording** and allow Facebook Messenger. Restart the app after changing screen-recording permission.
 
-## Stuck on login, or a checkpoint/2FA page opens in the browser
+## Login or MFA opens in the browser
 
-Login and security-check pages are meant to stay in the app. If one opens in your browser instead, Facebook is using a URL the app doesn't know yet. Add its path to `INTERNAL_PATHS` in `src/main.js`, or open an issue with the URL (remove any tokens from it first).
+Fixed in 1.0.2: every page you reach during login, including after entering an MFA code, now stays in the app. If you're on 1.0.1 and it happened, your login usually still went through in the app. Press **⌘1** (Go → Chats) to get to your chats.
+
+If a Facebook page still opens in your browser when it shouldn't:
+
+1. Go to **Help → Open Logs Folder** and open `navigation.log`. Every Facebook page sent to the browser is listed with the page it came from. Only the address is logged, never the query string.
+2. Add the path to `INTERNAL_PATHS` (or `AUTH_PATHS` for login steps) in `src/main.js`, or open an issue with the log line.
 
 ## Start fresh
 
