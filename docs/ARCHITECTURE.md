@@ -1,0 +1,76 @@
+# Architecture
+
+Messenger Desktop is a small Electron app. It has no UI of its own: it hosts `https://www.facebook.com/messages/` in a window and adds the desktop behaviour around it. Messenger.com stopped working for messaging in April 2026 and redirects to that URL.
+
+## Processes and files
+
+| File | Runs in | Role |
+|---|---|---|
+| `src/main.js` | Main (Node) process | Window, menus, dock badge, link rules, permissions, downloads, settings |
+| `src/preload.js` | Facebook's page, isolated world | Exposes `messengerDesktop.focus()` and reports the height of Facebook's top bar |
+
+The page runs with `contextIsolation`, `sandbox` and no Node integration. The only thing the page can reach is `window.messengerDesktop.focus()`.
+
+## Window structure
+
+```
+BaseWindow (native macOS window, title bar, traffic lights)
+└── WebContentsView (facebook.com, persistent session "persist:messenger")
+```
+
+The page lives in a `WebContentsView` rather than a plain `BrowserWindow` so the view can be positioned independently of the window. That is what makes **Hide Facebook Header** work.
+
+### Hide Facebook Header (⇧⌘H)
+
+Version 1.0.0 hid the bar with injected CSS. That fought Facebook's layout maths: their content is sized to `100vh` minus the bar, so the page ended up taller than the window and grew a second, outer scrollbar.
+
+Since 1.0.1 the page's CSS is never touched:
+
+1. `preload.js` finds the top-pinned `div[role="banner"]` on `/messages` pages and sends its height in CSS pixels over IPC (`md:header-height`). It re-measures on DOM mutations (rAF-throttled), resize, zoom and client-side route changes.
+2. `layoutView()` in `main.js` turns that into device pixels (`height × zoomFactor`). It then places the view at `y = -offset` and makes it `offset` pixels taller than the window.
+3. Facebook lays out for a viewport that is exactly one bar taller than the window. The bar ends up above the visible area and everything else fills the window.
+
+If the bar isn't found, or isn't pinned to the top, or has an implausible height, the offset is 0. The page then simply shows as Facebook draws it. Turning the option off also sets the offset to 0.
+
+## Navigation rules
+
+`isInternal(url)` decides what stays in the app:
+
+- Stays in the app: `facebook.com` paths for messages, login, checkpoints/2FA, account recovery, consent dialogs and calls. Also other `*.facebook.com` hosts (account centre, etc.), `messenger.com`, `meta.com` auth, and the `fbcdn.net`/`fbsbx.com` CDNs. HTTPS only.
+- Opens in the default browser: everything else, including other Facebook pages (profiles, Marketplace, feed).
+- `l.facebook.com/l.php?u=…` tracking links are unwrapped by `unwrapLink()` before opening.
+- New windows: call URLs (`/groupcall`, `/videocall`, …) open as in-app call windows. `/messages` links load in the main view. Anything else goes to the browser.
+- After login Facebook lands on `/`. If the `c_user` login cookie exists, the app redirects to `/messages/`. The cookie check prevents a redirect loop on the logged-out home page.
+
+## Notifications and badge
+
+- Facebook uses the web `Notification` API. The permission handler grants it to Facebook origins, and Electron shows the notifications natively.
+- A small script patches `window.Notification` so that clicking a notification calls `messengerDesktop.focus()`, which shows and focuses the window.
+- The dock badge is parsed from the page title (`"(3) Messenger | Facebook"` → `3`). The dock icon bounces when the count goes up while the window isn't focused.
+- `backgroundThrottling: false` keeps the page live while the window is hidden, so messages and notifications keep arriving.
+
+## Permissions
+
+Only Facebook/Meta origins get anything, and only these permissions: notifications, camera/microphone (`media`), clipboard, fullscreen, screen capture and speaker selection. For camera and microphone, macOS's own prompt is triggered through `systemPreferences.askForMediaAccess`. Screen sharing uses the macOS system picker (`useSystemPicker`, macOS 15+). The usage strings live in `package.json → build.mac.extendInfo`.
+
+## User agent
+
+Electron's default user agent includes `Electron/x` and the app name, and Facebook may serve a degraded page to it. `cleanUserAgent()` strips every product token except the ones Chrome sends (`Mozilla`, `AppleWebKit`, `Chrome`, `Safari`).
+
+## Data on disk
+
+| What | Where |
+|---|---|
+| Settings (window bounds, zoom, header option) | `~/Library/Application Support/Messenger Desktop/settings.json` |
+| Login session, cookies, cache | `~/Library/Application Support/Messenger Desktop/Partitions/messenger/` |
+| Downloads | `~/Downloads` (a number is appended to avoid overwriting) |
+
+**Log Out and Clear Data…** in the app menu clears the session partition. Deleting the whole `Messenger Desktop` folder resets everything.
+
+## Things that depend on Facebook's markup
+
+Facebook can change these at any time. If something breaks after a Facebook update, look here first:
+
+- `div[role="banner"]`: the top bar measured for Hide Facebook Header (`preload.js`)
+- the `(N)` prefix in the page title: the dock badge (`main.js`, `page-title-updated`)
+- URL paths in `INTERNAL_PATHS` and `CALL_PATH` (`main.js`)

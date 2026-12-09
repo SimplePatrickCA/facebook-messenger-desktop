@@ -1,0 +1,132 @@
+// Smoke test for Messenger Desktop. Runs the real main process against a local
+// mock page that copies Facebook's layout pattern (fixed top bar + content sized
+// below it), so it works offline and without a Facebook account.
+//
+//   npm test                      (macOS / Linux desktop)
+//   xvfb-run -a npx electron --no-sandbox test/smoke.js   (headless Linux / CI)
+//
+// Set SCREENSHOT_DIR to save a screenshot per step (Linux, needs ImageMagick `import`).
+
+const { app } = require('electron');
+const assert = require('node:assert');
+const http = require('node:http');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { execSync } = require('node:child_process');
+
+const m = require('../src/main.js');
+
+// Keep test runs away from the real app's settings and login.
+app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'md-test-')));
+
+// ---------- URL rules (no window needed) ----------
+
+const internal = [
+  'https://www.facebook.com/messages/',
+  'https://www.facebook.com/messages/t/123456',
+  'https://www.facebook.com/login/?next=x',
+  'https://www.facebook.com/checkpoint/1501092823525282/',
+  'https://www.facebook.com/',
+  'https://accountscenter.facebook.com/password_and_security',
+  'https://auth.meta.com/something',
+  'https://scontent.xx.fbcdn.net/v/t1/abc.jpg',
+  'https://www.facebook.com/groupcall/ROOM:123/',
+];
+const external = [
+  'https://www.facebook.com/zuck',
+  'https://www.facebook.com/marketplace/',
+  'https://www.google.com/',
+  'http://www.facebook.com/messages/',
+  'https://evilfacebook.com/messages/',
+  'https://facebook.com.evil.io/messages/',
+];
+for (const u of internal) assert.ok(m.isInternal(u), 'should stay in app: ' + u);
+for (const u of external) assert.ok(!m.isInternal(u), 'should open in browser: ' + u);
+
+assert.strictEqual(
+  m.unwrapLink('https://l.facebook.com/l.php?u=https%3A%2F%2Fexample.com%2Fa%3Fb%3D1&h=AT0'),
+  'https://example.com/a?b=1',
+);
+assert.strictEqual(m.unwrapLink('https://example.com/'), 'https://example.com/');
+
+const ua = m.cleanUserAgent(
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) ' +
+    'MessengerDesktop/1.0.1 Chrome/142.0.0.0 Electron/45.2.1 Safari/537.36',
+);
+assert.ok(!/Electron|Desktop/.test(ua), 'user agent still has app tokens: ' + ua);
+console.log('ok  URL rules and user agent');
+
+// ---------- layout against the mock page ----------
+
+const mockRoot = path.join(__dirname, 'mock');
+const server = http.createServer((req, res) => {
+  const rel = req.url.split('?')[0];
+  const file = path.join(mockRoot, rel, rel.endsWith('/') ? 'index.html' : '');
+  if (file.startsWith(mockRoot) && fs.existsSync(file)) res.end(fs.readFileSync(file));
+  else { res.statusCode = 404; res.end(); }
+});
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function check(label, { expectHidden }) {
+  const { mainWindow, mainView } = m._state();
+  const wc = mainView.webContents;
+  const page = await wc.executeJavaScript(`({
+    inner: innerHeight,
+    scroll: document.documentElement.scrollHeight,
+    barBottom: Math.round(document.querySelector('[role=banner]').getBoundingClientRect().bottom),
+  })`);
+  const view = mainView.getBounds();
+  const content = mainWindow.getContentBounds();
+
+  assert.ok(page.scroll <= page.inner, `${label}: page overflows window (outer scrollbar)`);
+  assert.strictEqual(view.width, content.width, `${label}: view not as wide as window`);
+  assert.strictEqual(view.y + view.height, content.height, `${label}: view bottom not at window bottom`);
+  if (expectHidden) {
+    const hiddenPx = Math.round(page.barBottom * wc.getZoomFactor());
+    assert.ok(Math.abs(view.y + hiddenPx) <= 1, `${label}: top bar not fully out of view`);
+  } else {
+    assert.strictEqual(view.y, 0, `${label}: view should not be offset`);
+  }
+  console.log(`ok  ${label}`, JSON.stringify({ view, page }));
+
+  if (process.env.SCREENSHOT_DIR) {
+    execSync(`import -window root ${path.join(process.env.SCREENSHOT_DIR, label + '.png')}`);
+  }
+}
+
+server.listen(0, '127.0.0.1', () => {
+  const url = `http://127.0.0.1:${server.address().port}/messages/`;
+  app.whenReady().then(async () => {
+    try {
+      await wait(1500);
+      const s = m._state();
+      s.settings.focusMode = true;
+      await s.mainView.webContents.loadURL(url);
+      await wait(1500);
+      await check('header hidden', { expectHidden: true });
+
+      s.mainWindow.setSize(560, 800);
+      await wait(1000);
+      await check('narrow window', { expectHidden: true });
+
+      s.mainView.webContents.setZoomLevel(1);
+      s.mainView.webContents.emit('zoom-changed');
+      await wait(1000);
+      await check('zoom 120%', { expectHidden: true });
+
+      s.mainView.webContents.setZoomLevel(0);
+      s.settings.focusMode = false;
+      s.mainView.webContents.emit('zoom-changed');
+      await wait(1000);
+      await check('header shown', { expectHidden: false });
+
+      console.log('all smoke tests passed');
+      app.exit(0);
+    } catch (err) {
+      console.error('FAIL', err.message);
+      app.exit(1);
+    }
+  });
+});

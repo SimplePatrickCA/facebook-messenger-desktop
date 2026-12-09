@@ -1,0 +1,15 @@
+<!doctype html><html><head><title>(2) Messenger | Facebook</title><style>
+:root{--header-height:56px}
+body{margin:0;font:14px system-ui;background:#18191a;color:#e4e6eb}
+div[role=banner]{position:fixed;top:0;left:0;right:0;height:var(--header-height);background:#3b5998;display:flex;align-items:center;padding-left:16px;font-weight:bold;z-index:5}
+.page{padding-top:56px;height:100vh;box-sizing:border-box;display:flex}
+.rail{width:56px;background:#242526}
+.inbox{flex:1;overflow-y:auto;padding:8px}
+.row{height:64px;border-bottom:1px solid #333;display:flex;align-items:center;padding-left:8px}
+.footer{position:absolute;bottom:0;right:0;background:#2fbfa5;color:#000;padding:4px 8px}
+</style></head><body>
+<div role="banner">FACEBOOK TOP BAR (should be hidden)</div>
+<div class="page"><div class="rail"></div><div class="inbox" id="inbox"></div></div>
+<div class="footer" id="f">bottom edge</div>
+<script>for(let i=0;i<30;i++){const d=document.createElement('div');d.className='row';d.textContent='Conversation '+(i+1);inbox.appendChild(d)}</script>
+</body></html>

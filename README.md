@@ -1,1 +1,93 @@
-# facebook-messenger-desktop
+# Messenger Desktop (unofficial)
+
+A small macOS app that wraps Facebook Messenger's web version in its own window, with a dock icon, badge and native notifications.
+
+Meta discontinued the official Messenger desktop app in December 2025 and retired messenger.com in April 2026. Web messaging now lives at **facebook.com/messages**, so this app loads that page. It is not affiliated with or endorsed by Meta.
+
+## Install
+
+1. Get the zip for your Mac, either from [Releases](https://github.com/SimplePatrickCA/facebook-messenger-desktop/releases) or by building it yourself ([docs/BUILDING.md](docs/BUILDING.md)):
+   - Apple Silicon (M1–M5): `Messenger-Desktop-<version>-mac-arm64.zip`
+   - Intel: `Messenger-Desktop-<version>-mac-x64.zip`
+2. Unzip it and drag **Messenger Desktop.app** into `/Applications`.
+3. The app is ad-hoc signed but not notarized, so Gatekeeper blocks the first launch. Clear the download quarantine flag once:
+
+   ```sh
+   xattr -dr com.apple.quarantine "/Applications/Messenger Desktop.app"
+   ```
+
+   Or open it, dismiss the warning, then go to **System Settings → Privacy & Security** and click **Open Anyway**.
+4. Log in with your Facebook account. The session is kept in the app's own storage and is separate from your browser.
+
+If macOS says the app "is damaged" (this happens on Apple Silicon if the signature got stripped), re-sign it locally:
+
+```sh
+codesign --force --deep --sign - "/Applications/Messenger Desktop.app"
+```
+
+## Features
+
+- Opens straight to your chats. After you log in, it sends you back to Messages instead of the news feed.
+- Native macOS notifications for new messages. Clicking one brings the window forward.
+- Unread count on the dock icon. The icon also bounces when a new message arrives while the app is in the background.
+- Closing the window hides it but keeps the app running, so notifications keep coming (the usual macOS behaviour). Quit with ⌘Q.
+- Voice and video calls, including camera, microphone and screen sharing. macOS asks for each permission the first time.
+- Links to other sites open in your default browser. Facebook's `l.facebook.com` tracking redirect is stripped first.
+- Facebook pages other than Messages (profiles, Marketplace, feed) open in your browser, so the app stays focused on chat.
+- **Hide Facebook Header** (⇧⌘H): on the Messages page, Facebook's top bar is slid just out of view. Facebook's own layout isn't touched, so the page still fits the window and resizes with it. It's on by default and can be turned off from the View menu.
+- Spell-check with suggestions, plus a right-click menu for copying links and images and saving images.
+- Downloads go straight to `~/Downloads`.
+- Remembers window size, position and zoom level. Can be set to open at login (app menu → Open at Login).
+- **Log Out and Clear Data…** in the app menu wipes this app's cookies and cache.
+
+### Shortcuts
+
+| Shortcut | Action |
+|---|---|
+| ⌘1 | Go to chats |
+| ⌘[ / ⌘] | Back / forward |
+| ⌘R | Reload |
+| ⌘+ / ⌘− / ⌘0 | Zoom in / out / reset |
+| ⇧⌘H | Toggle Facebook header |
+| ⇧⌘O | Open current page in browser |
+| ⇧⌘C | Copy current URL |
+| ⌥⌘I | Developer tools |
+
+## Development
+
+You need Node.js 20 or newer.
+
+```sh
+npm install
+npm start      # run the app from source
+npm test       # smoke tests (URL rules + window layout against a mock page)
+npm run dist   # build arm64 + x64 zips into dist/
+```
+
+## Documentation
+
+- [docs/BUILDING.md](docs/BUILDING.md): building, signing and releasing, including from Linux
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the app works and where each feature lives in the code
+- [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md): Gatekeeper, permissions, layout and login problems
+- [CHANGELOG.md](CHANGELOG.md)
+
+## Project layout
+
+```
+src/main.js        app: window, menus, notifications, badge, link rules, permissions
+src/preload.js     bridge for notification clicks + reports Facebook's top-bar height
+build/             icon source (icon.svg), generated icon.icns/png, make-icns.py
+test/smoke.js      smoke tests; test/mock/ is a stand-in for facebook.com/messages
+docs/              documentation
+```
+
+## Notes
+
+- This uses Chromium (via Electron), so expect around 250 MB on disk and a similar memory footprint to a browser tab.
+- No auto-update. Download or build a new version to update.
+- No data leaves your machine except your normal traffic to Facebook.
+- "Facebook" and "Messenger" are trademarks of Meta Platforms, Inc. This project uses its own icon and isn't affiliated with Meta.
+
+## License
+
+[MIT](LICENSE)

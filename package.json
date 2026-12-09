@@ -1,0 +1,61 @@
+{
+  "name": "messenger-desktop",
+  "productName": "Messenger Desktop",
+  "version": "1.0.1",
+  "description": "Unofficial macOS desktop wrapper for Facebook Messenger (facebook.com/messages)",
+  "main": "src/main.js",
+  "author": "Patrick (SimplePatrickCA)",
+  "license": "MIT",
+  "private": true,
+  "homepage": "https://github.com/SimplePatrickCA/facebook-messenger-desktop",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SimplePatrickCA/facebook-messenger-desktop.git"
+  },
+  "scripts": {
+    "start": "electron .",
+    "test": "electron test/smoke.js",
+    "dist": "electron-builder --mac zip --arm64 --x64 -p never",
+    "dist:arm64": "electron-builder --mac zip --arm64 -p never",
+    "dist:x64": "electron-builder --mac zip --x64 -p never",
+    "dist:dmg": "electron-builder --mac dmg --universal -p never"
+  },
+  "devDependencies": {
+    "electron": "45.2.1",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "local.patrick.messenger-desktop",
+    "productName": "Messenger Desktop",
+    "copyright": "Unofficial wrapper. Not affiliated with Meta.",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "mac": {
+      "category": "public.app-category.social-networking",
+      "icon": "build/icon.icns",
+      "target": [
+        "zip"
+      ],
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "darkModeSupport": true,
+      "minimumSystemVersion": "12.0",
+      "extendInfo": {
+        "NSCameraUsageDescription": "Messenger Desktop needs camera access for video calls.",
+        "NSMicrophoneUsageDescription": "Messenger Desktop needs microphone access for voice and video calls and voice messages.",
+        "NSScreenCaptureUsageDescription": "Messenger Desktop needs screen recording access to share your screen during calls."
+      },
+      "artifactName": "Messenger-Desktop-${version}-mac-${arch}.${ext}"
+    },
+    "dmg": {
+      "artifactName": "Messenger-Desktop-${version}-mac-${arch}.${ext}"
+    }
+  }
+}
