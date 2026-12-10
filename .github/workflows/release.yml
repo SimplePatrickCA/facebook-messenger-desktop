@@ -1,24 +1,101 @@
 name: Release
 
-# Push a tag like v1.2.3 to lint, test, build both Mac versions and publish a
-# GitHub release. Run it by hand (Actions → Release → Run workflow) to build
-# and download the files as a workflow artifact without publishing anything.
+# Releases are driven by the version in package.json:
+#
+# - Push to main: if v<version> has no GitHub release yet, run the checks,
+#   build both Mac versions and publish the release (this also creates the
+#   tag). If it already exists, nothing is built. So to release, bump the
+#   version, add a CHANGELOG.md entry and push.
+# - Push a v* tag by hand: same, as a fallback. The tag must match package.json.
+# - Run workflow (Actions tab): build only and attach the files to the run,
+#   unless "publish" is ticked.
 on:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a release if this version has none yet
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
+# One release run at a time, so a main push and a tag push for the same
+# version can't both publish.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
+  decide:
+    name: Check version
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.decide.outputs.build }}
+      publish: ${{ steps.decide.outputs.publish }}
+      tag: ${{ steps.decide.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: decide
+        name: Decide whether to build and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PUBLISH_INPUT: ${{ inputs.publish }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          tag="v$version"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $tag"
+            exit 1
+          fi
+
+          if gh release view "$tag" >/dev/null 2>&1; then
+            exists=true
+          else
+            exists=false
+          fi
+
+          case "$EVENT" in
+            workflow_dispatch)
+              build=true
+              if [ "$PUBLISH_INPUT" = true ] && [ "$exists" = false ]; then publish=true; else publish=false; fi
+              ;;
+            *)
+              if [ "$exists" = false ]; then build=true; publish=true; else build=false; publish=false; fi
+              ;;
+          esac
+
+          if [ "$publish" = true ]; then
+            # Fail early, before the macOS build, if the CHANGELOG entry is missing.
+            scripts/release-notes.sh "$version" --with-dmg > /dev/null
+            echo "Will publish $tag"
+          elif [ "$build" = true ]; then
+            echo "Build only ($tag)"
+          else
+            echo "$tag is already released; nothing to do"
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+
   checks:
+    needs: decide
+    if: needs.decide.outputs.build == 'true'
     uses: ./.github/workflows/ci.yml
 
   build:
     name: Build and publish (Apple Silicon + Intel)
-    needs: checks
+    needs: [decide, checks]
+    if: needs.decide.outputs.build == 'true'
     runs-on: macos-15
+    env:
+      TAG: ${{ needs.decide.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
 
@@ -26,15 +103,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-
-      - name: Check tag matches package.json version
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: |
-          pkg="v$(node -p "require('./package.json').version")"
-          if [ "$pkg" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $pkg"
-            exit 1
-          fi
 
       - name: Install dependencies
         run: npm ci
@@ -52,16 +120,19 @@ jobs:
           if-no-files-found: error
 
       - name: Publish GitHub release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: needs.decide.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          scripts/release-notes.sh "${GITHUB_REF_NAME#v}" --with-dmg > release-notes.md
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release edit "$GITHUB_REF_NAME" --notes-file release-notes.md
-            gh release upload "$GITHUB_REF_NAME" release/* --clobber
+          scripts/release-notes.sh "${TAG#v}" --with-dmg > release-notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # Re-run of a partly finished release: refresh notes and files.
+            gh release edit "$TAG" --notes-file release-notes.md
+            gh release upload "$TAG" release/* --clobber
           else
-            gh release create "$GITHUB_REF_NAME" release/* \
-              --title "Facebook Messenger $GITHUB_REF_NAME" \
+            # Creates the tag on this commit if it doesn't exist yet.
+            gh release create "$TAG" release/* \
+              --target "$GITHUB_SHA" \
+              --title "Facebook Messenger $TAG" \
               --notes-file release-notes.md
           fi
