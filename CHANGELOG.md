@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.8 (2026-12-10)
+
+- Electron 45.2.1 → 45.7.0, bringing Chromium security fixes.
+- Build tooling security fixes (`cross-spawn`, `tar`). Nothing that ships in the app has known vulnerabilities.
+
 ## 1.0.7 (2026-12-09)
 
 - DMG installers for Apple Silicon and Intel, alongside the zips.
