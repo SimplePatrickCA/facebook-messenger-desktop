@@ -31,7 +31,7 @@ xvfb-run -a npx electron --no-sandbox test/smoke.js
 SCREENSHOT_DIR=/tmp xvfb-run -a npx electron --no-sandbox test/smoke.js   # also saves screenshots (needs ImageMagick)
 ```
 
-The tests don't contact Facebook. Login, real notifications and the real dock badge still need a manual check on a Mac.
+The tests never contact Facebook: they block Facebook and Meta hosts in the app's session before it starts, so they behave the same locally and on CI runners (where Facebook is reachable). Login, real notifications and the real dock badge still need a manual check on a Mac.
 
 ## Building by hand
 
@@ -96,6 +96,12 @@ The app isn't notarized (that needs a paid Apple Developer ID). It does need at 
 ```sh
 codesign --force --deep --sign - "/Applications/Facebook Messenger.app"
 ```
+
+## Dependencies
+
+- **Electron** is pinned to an exact version. This app is a browser shell, so update it regularly for Chromium security fixes (`npm install --save-dev --save-exact electron@<version>`), then run `npm test`.
+- `package.json` has an `overrides` entry forcing `tar` 8 inside electron-builder, which still depends on tar 7, to pick up security fixes. Builds have been verified with it. If a future electron-builder breaks with it, remove the override.
+- `npm audit --omit=dev` (what ships in the app) should report 0 vulnerabilities. The remaining moderate findings are in electron-builder's build-time tooling, and npm's only "fix" for them is downgrading electron-builder.
 
 ## Icon
 

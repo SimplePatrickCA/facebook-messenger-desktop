@@ -22,11 +22,9 @@ The page lives in a `WebContentsView` rather than a plain `BrowserWindow` so the
 
 ### Hide Facebook Header (⇧⌘H)
 
-Version 1.0.0 hid the bar with injected CSS. That fought Facebook's layout maths: their content is sized to `100vh` minus the bar, so the page ended up taller than the window and grew a second, outer scrollbar.
+Hiding the bar with CSS doesn't work: Facebook sizes its content to `100vh` minus the bar, so the page ends up taller than the window and grows a second, outer scrollbar. So the page's layout is never restyled:
 
-Since 1.0.1 the page's CSS is never touched:
-
-1. On `/messages` pages, `preload.js` finds the bar and sends its height in CSS pixels over IPC (`md:header-height`). Facebook's `[role="banner"]` is a zero-height wrapper, so the preload looks inside it for the element that is pinned to the top, nearly full width and 30–120 px tall, and caches that element. If it can't find one, it falls back to Facebook's `--header-height` CSS variable. It re-measures on DOM mutations (rAF-throttled), resize, zoom and client-side route changes. Each change in how the bar was found is written to `app.log`.
+1. On `/messages` pages, `preload.js` finds the bar and sends its height in CSS pixels over IPC (`md:header-height`). Facebook's `[role="banner"]` is a zero-height wrapper, so the preload looks inside it for the element that is pinned to the top, nearly full width and 30–120 px tall, and caches that element. If it can't find one, it falls back to Facebook's `--header-height` CSS variable. It re-measures on DOM mutations, resize, zoom and client-side route changes. Each re-measure waits for the next frame, or 200ms if the window isn't painting (hidden, covered or headless). Each change in how the bar was found is written to `app.log`.
 2. `layoutView()` in `main.js` turns that into device pixels (`height × zoomFactor`). It then places the view at `y = -offset` and makes it `offset` pixels taller than the window.
 3. Facebook lays out for a viewport that is exactly one bar taller than the window. The bar ends up above the visible area and everything else fills the window.
 
@@ -43,7 +41,7 @@ Facebook draws the chat list and conversation as rounded "cards" inside padded f
 3. Facebook gives panels a fixed height (`100vh` minus the spacing that was just removed). Anything in a panel's chain that stops short of the window bottom (by up to 96px) gets `height: calc(100vh - <top>px)`, outermost first, so it keeps tracking the window size.
 4. Only inline styles are changed, and every original value is recorded. Turning the option off restores them exactly.
 
-It re-runs on the same rAF-throttled DOM-mutation and resize triggers as the top-bar measurement, so panels Facebook re-renders are fixed again. The number of panels adjusted is written to `app.log`.
+It re-runs on the same triggers as the top-bar measurement, so panels Facebook re-renders are fixed again. The number of panels adjusted is written to `app.log`.
 
 ## Navigation rules
 
@@ -53,7 +51,7 @@ It re-runs on the same rAF-throttled DOM-mutation and resize triggers as the top
 - Opens in the default browser: everything else, including other Facebook pages (profiles, Marketplace, feed).
 - `l.facebook.com/l.php?u=…` tracking links are unwrapped by `unwrapLink()` before opening.
 - New windows: call URLs (`/groupcall`, `/videocall`, …) open as in-app call windows. `/messages` links load in the main view. Anything else goes to the browser.
-- The login flow is the exception. While logged out (no `c_user` cookie), or when navigating *from* a login/MFA/checkpoint page (`AUTH_PATHS`, or hosts like `accountscenter.facebook.com` and `auth.meta.com`), every Facebook/Meta page stays in the app. Facebook's MFA redirects use paths that change often, and a fixed list missed some of them (fixed in 1.0.2). `shouldStayInApp(url, fromUrl, loggedIn)` makes the decision.
+- The login flow is the exception. While logged out (no `c_user` cookie), or when navigating *from* a login/MFA/checkpoint page (`AUTH_PATHS`, or hosts like `accountscenter.facebook.com` and `auth.meta.com`), every Facebook/Meta page stays in the app. Facebook's MFA redirects use paths that change often, so a fixed list would miss some of them. `shouldStayInApp(url, fromUrl, loggedIn)` makes the decision.
 - Facebook pages that are sent to the browser get logged to `~/Library/Logs/Facebook Messenger/navigation.log` (origin + path only; the query string can carry tokens). That helps spot pages that should be added to `INTERNAL_PATHS`.
 - **Chats only.** Facebook is a single-page app: its header links (home, Marketplace, Groups, …) change the URL with `pushState`, which never fires `will-navigate`. `did-navigate-in-page` and `did-navigate` run `inPageAction(url, loggedIn)`. Once logged in, `/messages`, call and login/checkpoint pages are allowed. `/` and `/home.php` go back to chats. Anything else opens in the browser, and the app returns to the previous chat (or to `/messages/`).
 - After login Facebook lands on `/`. If the `c_user` login cookie exists, the app redirects to `/messages/`. The cookie check prevents a redirect loop on the logged-out home page.

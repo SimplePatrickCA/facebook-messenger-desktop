@@ -23,7 +23,7 @@ xattr -dr com.apple.quarantine "/Applications/Facebook Messenger.app"
 
 ## Two scrollbars, or the page doesn't fit the window
 
-This was fixed in 1.0.1. Check **Facebook Messenger → About** for your version. If you're on 1.0.1 or later and still see it:
+The app is built to fit Facebook's page to the window exactly. If you still see a second scrollbar or a gap:
 
 1. Press **⇧⌘H** to turn off Hide Facebook Header.
 2. If the problem goes away, the top-bar detection is misjudging Facebook's current layout. If it stays, it's Facebook's own page (it would look the same in Chrome at that window size).
@@ -51,7 +51,7 @@ Check **System Settings → Privacy & Security → Camera / Microphone / Screen 
 
 ## Login or MFA opens in the browser
 
-Fixed in 1.0.2: every page you reach during login, including after entering an MFA code, now stays in the app. If you're on 1.0.1 and it happened, your login usually still went through in the app. Press **⌘1** (Go → Chats) to get to your chats.
+Every page you reach during login, including after entering an MFA code, should stay in the app. If one opens in your browser anyway, your login has usually still gone through in the app. Press **⌘1** (Go → Chats) to get to your chats.
 
 If a Facebook page still opens in your browser when it shouldn't:
 
