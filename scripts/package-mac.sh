@@ -61,7 +61,7 @@ for t in "${TARGETS[@]}"; do
     stage=$(mktemp -d)
     cp -R "$app" "$stage/"
     ln -s /Applications "$stage/Applications"
-    for i in 1 2 3; do # hdiutil is occasionally "busy" on CI runners
+    for _ in 1 2 3; do # hdiutil is occasionally "busy" on CI runners
       hdiutil create -volname "$APP_NAME" -srcfolder "$stage" -ov -format UDZO "$base.dmg" && break
       sleep 5
     done
@@ -75,5 +75,12 @@ for t in "${TARGETS[@]}"; do
   fi
 done
 
-(cd "$OUT" && shasum -a 256 Facebook-Messenger-* > SHA256SUMS.txt 2>/dev/null || sha256sum Facebook-Messenger-* > SHA256SUMS.txt)
+(
+  cd "$OUT"
+  if command -v shasum >/dev/null; then
+    shasum -a 256 Facebook-Messenger-* > SHA256SUMS.txt
+  else
+    sha256sum Facebook-Messenger-* > SHA256SUMS.txt
+  fi
+)
 ls -lh "$OUT"

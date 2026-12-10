@@ -8,16 +8,16 @@ Meta discontinued the official Messenger desktop app in December 2025 and retire
 
 Pick the build that matches your Mac. Not sure which you have? Apple menu → **About This Mac**: **Chip: Apple M…** means Apple Silicon, **Processor: Intel** means Intel.
 
-| Your Mac | Download |
-|---|---|
-| **Apple Silicon** (M1 and newer, 2020+) | [Facebook-Messenger-AppleSilicon.zip](https://github.com/SimplePatrickCA/facebook-messenger-desktop/releases/latest/download/Facebook-Messenger-AppleSilicon.zip) |
-| **Intel** (older Macs) | [Facebook-Messenger-Intel.zip](https://github.com/SimplePatrickCA/facebook-messenger-desktop/releases/latest/download/Facebook-Messenger-Intel.zip) |
+| Your Mac | Installer | Zip |
+|---|---|---|
+| **Apple Silicon** (M1 and newer, 2020+) | [Facebook-Messenger-AppleSilicon.dmg](https://github.com/SimplePatrickCA/facebook-messenger-desktop/releases/latest/download/Facebook-Messenger-AppleSilicon.dmg) | [zip](https://github.com/SimplePatrickCA/facebook-messenger-desktop/releases/latest/download/Facebook-Messenger-AppleSilicon.zip) |
+| **Intel** (older Macs) | [Facebook-Messenger-Intel.dmg](https://github.com/SimplePatrickCA/facebook-messenger-desktop/releases/latest/download/Facebook-Messenger-Intel.dmg) | [zip](https://github.com/SimplePatrickCA/facebook-messenger-desktop/releases/latest/download/Facebook-Messenger-Intel.zip) |
 
 These links always point at the latest release. Older versions are on the [Releases](https://github.com/SimplePatrickCA/facebook-messenger-desktop/releases) page.
 
 ## Install
 
-1. Unzip the download and move **Facebook Messenger.app** into `/Applications`.
+1. Open the `.dmg` and drag **Facebook Messenger** into **Applications**. If you downloaded the zip, unzip it and move the app into `/Applications`.
 2. The app is ad-hoc signed but not notarized, so Gatekeeper blocks the first launch. Clear the download quarantine flag once:
 
    ```sh
@@ -69,14 +69,17 @@ You need Node.js 20 or newer.
 
 ```sh
 npm install
-npm start      # run the app from source
+npm start           # run the app from source
+npm run lint        # ESLint
 npm test            # smoke tests (URL rules + window layout against a mock page)
 npm run build:mac   # signed Apple Silicon + Intel downloads in release/ (zips; DMGs too on a Mac)
 ```
 
+Every push and pull request runs lint and tests on GitHub Actions. Pushing a `v*` tag builds and publishes a release (see [docs/BUILDING.md](docs/BUILDING.md#releasing)).
+
 ## Documentation
 
-- [docs/BUILDING.md](docs/BUILDING.md): building, signing and releasing
+- [docs/BUILDING.md](docs/BUILDING.md): building, signing, CI and releasing
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the app works and where each feature lives in the code
 - [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md): Gatekeeper, permissions, layout and login problems
 - [CHANGELOG.md](CHANGELOG.md)
@@ -88,7 +91,9 @@ src/main.js        app: window, menus, notifications, badge, link rules, permiss
 src/preload.js     notification-click bridge, top-bar measurement, Compact Layout
 build/             icon.svg (source), icon.icns (generated), make-icns.py
 test/smoke.js      smoke tests; test/mock/ is a stand-in for facebook.com/messages
-scripts/           package-mac.sh: signs and packages the per-architecture downloads
+scripts/           package-mac.sh (sign + package per architecture), release-notes.sh
+.github/workflows/ ci.yml (lint + test on every push/PR), release.yml (build + publish on v* tags)
+eslint.config.js   lint rules
 docs/              documentation
 ```
 

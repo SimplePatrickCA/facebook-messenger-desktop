@@ -44,17 +44,38 @@ This runs electron-builder for both architectures (`dist/mac-arm64/` and `dist/m
 - **On macOS:** it ad-hoc signs with `codesign`, builds DMGs with `hdiutil` and zips with `ditto`.
 - **On Linux:** it ad-hoc signs with [`rcodesign`](https://github.com/indygreg/apple-platform-rs) (`cargo install apple-codesign`) and builds the zips only. DMGs need macOS.
 
+## CI
+
+`.github/workflows/ci.yml` runs on every push to `main` and every pull request, on Ubuntu:
+
+1. `npm run lint`: ESLint (`eslint.config.js`: recommended rules plus no unused variables, `const` over `let` where possible, no `var`, strict equality)
+2. `shellcheck scripts/*.sh`
+3. The smoke tests, under a virtual display (`xvfb-run`)
+
+Run the same checks locally with `npm run lint`, `shellcheck scripts/*.sh` and `npm test`.
+
 ## Releasing
 
+Releases are built and published by `.github/workflows/release.yml`:
+
 1. Bump `version` in `package.json` and add a `## <version>` section to `CHANGELOG.md`.
-2. Run `npm test`.
-3. Run `npm run build:mac`.
-4. Commit, tag, and publish the release with the files from `release/`:
+2. Commit, then tag and push:
 
    ```sh
-   git tag v1.2.3 && git push origin main v1.2.3
-   gh release create v1.2.3 release/* --title "Facebook Messenger v1.2.3" --notes-file <notes.md>
+   git tag v1.2.3
+   git push origin main v1.2.3
    ```
+
+3. The workflow runs lint and tests, checks that the tag matches `package.json`, and builds both versions on a macOS runner. It signs them, makes the DMGs and zips, and publishes a GitHub release. The notes come from `scripts/release-notes.sh`: a download table plus your CHANGELOG section. The release fails if that section is missing.
+
+Running **Actions → Release → Run workflow** by hand builds everything and attaches the files to the run as an artifact, without publishing. Use it to try a build before tagging.
+
+**Without CI:** run `npm run build:mac` and generate the notes yourself, then publish:
+
+```sh
+scripts/release-notes.sh 1.2.3 > notes.md        # add --with-dmg if you built on a Mac
+gh release create v1.2.3 release/* --title "Facebook Messenger v1.2.3" --notes-file notes.md
+```
 
 ### Release assets
 
@@ -62,11 +83,11 @@ Each architecture is a separate download, so nobody installs the wrong one:
 
 | File | For |
 |---|---|
-| `Facebook-Messenger-AppleSilicon.zip` (`.dmg` when built on a Mac) | Apple Silicon Macs (M1 and newer), arm64 only |
-| `Facebook-Messenger-Intel.zip` (`.dmg` when built on a Mac) | Intel Macs, x86_64 only |
+| `Facebook-Messenger-AppleSilicon.dmg` / `.zip` | Apple Silicon Macs (M1 and newer), arm64 only |
+| `Facebook-Messenger-Intel.dmg` / `.zip` | Intel Macs, x86_64 only |
 | `SHA256SUMS.txt` | Checksums |
 
-The file names have no version number on purpose. That lets the README link to `releases/latest/download/<file>`, which always gets the newest release. Keep these names when uploading. `scripts/package-mac.sh` checks each binary's CPU architecture before packaging, so a mix-up fails the build instead of shipping.
+The file names have no version number on purpose. That lets the README link to `releases/latest/download/<file>`, which always gets the newest release. Keep these names if you ever upload by hand. DMGs are only made on macOS; builds made on Linux are zip-only. `scripts/package-mac.sh` checks each binary's CPU architecture before packaging, so a mix-up fails the build instead of shipping.
 
 ### Why signing matters
 
