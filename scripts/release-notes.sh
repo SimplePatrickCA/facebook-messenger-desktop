@@ -15,7 +15,7 @@ changes=$(awk -v v="$VERSION" '
   $0 ~ "^## " v "( |$)" { on = 1; next }
   on && /^## / { exit }
   on { print }
-' CHANGELOG.md | sed "s#](docs/#](https://github.com/$REPO/blob/v$VERSION/docs/#g")
+' CHANGELOG.md | sed -e '/./,$!d' -e "s#](docs/#](https://github.com/$REPO/blob/v$VERSION/docs/#g")
 
 if [[ -z "${changes//[[:space:]]/}" ]]; then
   echo "error: no '## $VERSION' section in CHANGELOG.md" >&2
