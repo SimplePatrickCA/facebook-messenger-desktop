@@ -7,13 +7,24 @@
 //
 // Set SCREENSHOT_DIR to save a screenshot per step (Linux, needs ImageMagick `import`).
 
-const { app } = require('electron');
+const { app, session } = require('electron');
 const assert = require('node:assert');
 const http = require('node:http');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execSync } = require('node:child_process');
+
+// Block Facebook before the app's own startup code runs (whenReady callbacks
+// run in registration order), so the test never contacts Facebook and behaves
+// the same everywhere. On CI runners Facebook is reachable, and its redirects
+// raced with loading the mock page.
+app.whenReady().then(() => {
+  session.fromPartition('persist:messenger').webRequest.onBeforeRequest(
+    { urls: ['*://*.facebook.com/*', '*://*.messenger.com/*', '*://*.fbcdn.net/*', '*://*.meta.com/*'] },
+    (_details, callback) => callback({ cancel: true }),
+  );
+});
 
 const m = require('../src/main.js');
 
@@ -181,6 +192,23 @@ async function check(label, opts) {
   }
 }
 
+// Load the mock page once any earlier navigation has settled, retrying if a
+// late event from that navigation aborts ours.
+async function loadMock(wc, url) {
+  const settleBy = Date.now() + 15000;
+  while (wc.isLoading() && Date.now() < settleBy) await wait(200);
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await wc.loadURL(url);
+      if (wc.getURL().startsWith(url)) return;
+    } catch (err) {
+      if (attempt >= 5) throw err;
+    }
+    if (attempt >= 5) throw new Error(`mock page did not stay loaded (now at ${wc.getURL()})`);
+    await wait(500);
+  }
+}
+
 server.listen(0, '127.0.0.1', () => {
   const url = `http://127.0.0.1:${server.address().port}/messages/`;
   app.whenReady().then(async () => {
@@ -188,7 +216,7 @@ server.listen(0, '127.0.0.1', () => {
       await wait(1500);
       const s = m._state();
       s.settings.focusMode = true;
-      await s.mainView.webContents.loadURL(url);
+      await loadMock(s.mainView.webContents, url);
       await wait(1500);
       await check('header hidden', { expectHidden: true });
 
