@@ -65,10 +65,19 @@ contextBridge.exposeInMainWorld('messengerDesktop', {
     }
   }
 
+  // Run fn on the next frame, or after 200ms if frames are throttled (hidden
+  // or occluded windows, headless CI), whichever comes first. Runs once.
+  function soon(fn) {
+    let done = false;
+    const run = () => { if (!done) { done = true; fn(); } };
+    requestAnimationFrame(run);
+    setTimeout(run, 200);
+  }
+
   function schedule() {
     if (queued) return;
     queued = true;
-    requestAnimationFrame(() => report(false));
+    soon(() => report(false));
   }
 
   // ---------- Compact layout ----------
@@ -191,7 +200,8 @@ contextBridge.exposeInMainWorld('messengerDesktop', {
     compactOn = Boolean(on);
     if (!compactOn) restoreCompact();
     lastCards = -1;
-    requestAnimationFrame(runCompact);
+    runCompact();     // apply now if the page is already laid out
+    soon(runCompact); // and again once it has painted
   });
 
   window.addEventListener('DOMContentLoaded', () => {
@@ -200,7 +210,7 @@ contextBridge.exposeInMainWorld('messengerDesktop', {
     new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
   });
   // Resize also fires on zoom changes; always re-send so the offset tracks the zoom.
-  window.addEventListener('resize', () => requestAnimationFrame(() => report(true)));
+  window.addEventListener('resize', () => soon(() => report(true)));
   window.addEventListener('popstate', schedule);
   setInterval(schedule, 2000); // backstop for client-side route changes
 })();

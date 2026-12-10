@@ -107,7 +107,7 @@ const server = http.createServer((req, res) => {
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function check(label, { expectHidden, expectCompact = true }) {
+async function checkOnce(label, { expectHidden, expectCompact = true }) {
   const { mainWindow, mainView } = m._state();
   const wc = mainView.webContents;
   const page = await wc.executeJavaScript(`({
@@ -156,6 +156,28 @@ async function check(label, { expectHidden, expectCompact = true }) {
 
   if (process.env.SCREENSHOT_DIR) {
     execSync(`import -window root "${path.join(process.env.SCREENSHOT_DIR, label.replace(/\W+/g, '-') + '.png')}"`);
+  }
+}
+
+// Layout is applied asynchronously (IPC + next frame), and CI runners are slower
+// and may throttle frames, so retry a check for a few seconds before failing.
+async function check(label, opts) {
+  const deadline = Date.now() + 8000;
+  for (;;) {
+    try {
+      return await checkOnce(label, opts);
+    } catch (err) {
+      if (Date.now() > deadline) {
+        const { mainView } = m._state();
+        const diag = await mainView.webContents.executeJavaScript(
+          '({ url: location.href, visibility: document.visibilityState, focus: document.hasFocus() })').catch(() => ({}));
+        let log = '';
+        try { log = fs.readFileSync(path.join(app.getPath('logs'), 'app.log'), 'utf8').trim().split('\n').slice(-10).join('\n'); } catch { /* none */ }
+        console.error(`diagnostics: ${JSON.stringify(diag)}\napp.log (last lines):\n${log}`);
+        throw err;
+      }
+      await wait(300);
+    }
   }
 }
 
