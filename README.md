@@ -75,7 +75,7 @@ npm test            # smoke tests (URL rules + window layout against a mock page
 npm run build:mac   # signed Apple Silicon + Intel downloads in release/ (zips; DMGs too on a Mac)
 ```
 
-Every push and pull request runs lint and tests on GitHub Actions. Pushing a `v*` tag builds and publishes a release (see [docs/BUILDING.md](docs/BUILDING.md#releasing)).
+Every push and pull request runs lint and tests on GitHub Actions. To release, bump the version in `package.json`, add a CHANGELOG entry and push to `main`: the release is built and published automatically (see [docs/BUILDING.md](docs/BUILDING.md#releasing)).
 
 ## Documentation
 
@@ -92,7 +92,7 @@ src/preload.js     notification-click bridge, top-bar measurement, Compact Layou
 build/             icon.svg (source), icon.icns (generated), make-icns.py
 test/smoke.js      smoke tests; test/mock/ is a stand-in for facebook.com/messages
 scripts/           package-mac.sh (sign + package per architecture), release-notes.sh
-.github/workflows/ ci.yml (lint + test on every push/PR), release.yml (build + publish on v* tags)
+.github/workflows/ ci.yml (lint + test on every push/PR), release.yml (build + publish when the version changes)
 eslint.config.js   lint rules
 docs/              documentation
 ```

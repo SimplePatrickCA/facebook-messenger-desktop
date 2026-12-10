@@ -56,19 +56,19 @@ Run the same checks locally with `npm run lint`, `shellcheck scripts/*.sh` and `
 
 ## Releasing
 
-Releases are built and published by `.github/workflows/release.yml`:
+Releases are driven by the version in `package.json`. `.github/workflows/release.yml` runs on every push to `main`:
 
 1. Bump `version` in `package.json` and add a `## <version>` section to `CHANGELOG.md`.
-2. Commit, then tag and push:
+2. Commit and push to `main`.
 
-   ```sh
-   git tag v1.2.3
-   git push origin main v1.2.3
-   ```
+That's it. The workflow sees there's no GitHub release for `v<version>` yet. It runs lint and tests, builds both versions on a macOS runner, signs them, and makes the DMGs and zips. It then publishes the release, which also creates the `v<version>` tag on that commit. The notes come from `scripts/release-notes.sh`: a download table plus your CHANGELOG section. If that section is missing, the run fails before building.
 
-3. The workflow runs lint and tests, checks that the tag matches `package.json`, and builds both versions on a macOS runner. It signs them, makes the DMGs and zips, and publishes a GitHub release. The notes come from `scripts/release-notes.sh`: a download table plus your CHANGELOG section. The release fails if that section is missing.
+Pushes that don't change the version find the release already there and do nothing, so ordinary commits never release anything. Only one release run happens at a time.
 
-Running **Actions → Release → Run workflow** by hand builds everything and attaches the files to the run as an artifact, without publishing. Use it to try a build before tagging.
+Other ways to trigger it:
+
+- **Push a tag by hand** (`git tag v1.2.3 && git push origin v1.2.3`). This works the same way, as a fallback. The tag must match `package.json`.
+- **Actions → Release → Run workflow.** This builds everything and attaches the files to the run as an artifact. Tick **publish** to also release the version if it hasn't been released yet.
 
 **Without CI:** run `npm run build:mac` and generate the notes yourself, then publish:
 
