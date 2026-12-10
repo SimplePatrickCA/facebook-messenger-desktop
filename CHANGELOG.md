@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.6 (2026-12-09)
+
+- New icon colours: the same chat bubble in Facebook's palette (Facebook blue background, white bubble, blue typing dots), replacing the dark navy and teal.
+
 ## 1.0.5 (2026-12-09)
 
 - Fixed: Compact Layout left a strip below (and beside) the conversation panel, with rounded corners. Facebook nests a rounded, themed chat area inside the panel, and the app stopped at that inner element. It also gives panels a fixed height, which ended short of the window bottom. The app now handles every panel in the chain, removes margins around them as well as padding, and stretches anything that stops short of the bottom to the window edge.

@@ -99,7 +99,7 @@ docs/              documentation
 - This uses Chromium (via Electron), so expect around 250 MB on disk and a similar memory footprint to a browser tab.
 - No auto-update. Download or build a new version to update.
 - No data leaves your machine except your normal traffic to Facebook.
-- "Facebook" and "Messenger" are trademarks of Meta Platforms, Inc. This project uses its own icon and isn't affiliated with Meta.
+- "Facebook" and "Messenger" are trademarks of Meta Platforms, Inc. This project uses its own icon (in Facebook's colours, but not Meta's logos) and isn't affiliated with Meta.
 
 ## License
 

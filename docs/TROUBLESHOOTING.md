@@ -58,6 +58,10 @@ If a Facebook page still opens in your browser when it shouldn't:
 1. Go to **Help → Open Logs Folder** and open `navigation.log`. Every Facebook page sent to the browser is listed with the page it came from. Only the address is logged, never the query string.
 2. Add the path to `INTERNAL_PATHS` (or `AUTH_PATHS` for login steps) in `src/main.js`, or open an issue with the log line.
 
+## The Dock still shows the old icon
+
+macOS caches app icons. Remove the app from the Dock, then run `killall Dock` in Terminal and add it again. If Finder still shows the old icon, run `touch "/Applications/Facebook Messenger.app"`.
+
 ## Start fresh
 
 App menu → **Log Out and Clear Data…** clears the login, cookies and cache. To also reset window size, zoom and settings, quit the app and delete:

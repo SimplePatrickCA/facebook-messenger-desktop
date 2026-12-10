@@ -80,7 +80,7 @@ codesign --force --deep --sign - "/Applications/Facebook Messenger.app"
 
 ## Icon
 
-The icon is an original design (a chat bubble on a dark rounded square), not Meta's logo. To change it, edit `build/icon.svg`, then run:
+The icon is an original design (a white chat bubble with typing dots on a Facebook-blue rounded square, using Facebook's palette: `#1877F2`, white, `#F0F2F5`). It deliberately isn't Meta's "f" or Messenger lightning-bolt logo. To change it, edit `build/icon.svg`, then run:
 
 ```sh
 python3 build/make-icns.py
