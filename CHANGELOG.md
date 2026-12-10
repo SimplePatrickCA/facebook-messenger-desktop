@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.7 (2026-12-09)
+
+- DMG installers for Apple Silicon and Intel, alongside the zips.
+- Releases are now built, signed and published by GitHub Actions. Every push is linted (ESLint, ShellCheck) and tested.
+- Hide Facebook Header and Compact Layout now re-apply on a timer as well as on screen refresh, so they also catch up while the window is hidden or covered.
+
 ## 1.0.6 (2026-12-09)
 
 - New icon colours: the same chat bubble in Facebook's palette (Facebook blue background, white bubble, blue typing dots), replacing the dark navy and teal.
