@@ -18,9 +18,7 @@ const { execSync } = require('node:child_process');
 const m = require('../src/main.js');
 
 // Keep test runs away from the real app's settings and login.
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'md-test-'));
-app.setPath('appData', tmp); // no migration of a real install's old settings
-app.setPath('userData', path.join(tmp, 'userData'));
+app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'md-test-')));
 
 // ---------- URL rules (no window needed) ----------
 

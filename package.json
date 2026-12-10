@@ -15,11 +15,7 @@
   "scripts": {
     "start": "electron .",
     "test": "electron test/smoke.js",
-    "build:mac": "electron-builder --mac dir --arm64 --x64 -p never && bash scripts/package-mac.sh",
-    "dist": "electron-builder --mac zip --arm64 --x64 -p never",
-    "dist:arm64": "electron-builder --mac zip --arm64 -p never",
-    "dist:x64": "electron-builder --mac zip --x64 -p never",
-    "dist:dmg": "electron-builder --mac dmg --universal -p never"
+    "build:mac": "electron-builder --mac dir --arm64 --x64 -p never && bash scripts/package-mac.sh"
   },
   "devDependencies": {
     "electron": "45.2.1",
@@ -40,23 +36,15 @@
     "mac": {
       "category": "public.app-category.social-networking",
       "icon": "build/icon.icns",
-      "target": [
-        "zip"
-      ],
       "identity": null,
       "hardenedRuntime": false,
-      "gatekeeperAssess": false,
       "darkModeSupport": true,
       "minimumSystemVersion": "12.0",
       "extendInfo": {
         "NSCameraUsageDescription": "Facebook Messenger needs camera access for video calls.",
         "NSMicrophoneUsageDescription": "Facebook Messenger needs microphone access for voice and video calls and voice messages.",
         "NSScreenCaptureUsageDescription": "Facebook Messenger needs screen recording access to share your screen during calls."
-      },
-      "artifactName": "Facebook-Messenger-${version}-mac-${arch}.${ext}"
-    },
-    "dmg": {
-      "artifactName": "Facebook-Messenger-${version}-mac-${arch}.${ext}"
+      }
     }
   }
 }

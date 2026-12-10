@@ -2,7 +2,6 @@
 
 const {
   app,
-  BrowserWindow,
   BaseWindow,
   WebContentsView,
   ipcMain,
@@ -12,7 +11,6 @@ const {
   systemPreferences,
   desktopCapturer,
   clipboard,
-  nativeImage,
   dialog,
 } = require('electron');
 const path = require('node:path');
@@ -70,21 +68,6 @@ function loadSettings() {
     settings = { ...defaults, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) };
   } catch {
     settings = { ...defaults };
-  }
-}
-
-// Until 1.0.1 the app was called "Messenger Desktop". Carry its window/zoom
-// settings over. The login can't be carried over: macOS keys the cookie
-// encryption to the app name, so a one-time re-login is needed.
-function migrateOldSettings() {
-  try {
-    const oldFile = path.join(app.getPath('appData'), 'Messenger Desktop', 'settings.json');
-    if (!fs.existsSync(settingsFile()) && fs.existsSync(oldFile)) {
-      fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
-      fs.copyFileSync(oldFile, settingsFile());
-    }
-  } catch (err) {
-    console.error('Could not migrate old settings:', err);
   }
 }
 
@@ -742,7 +725,6 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', showMainWindow);
 
   app.whenReady().then(() => {
-    migrateOldSettings();
     loadSettings();
     ipcMain.on('md:focus', showMainWindow);
     ipcMain.on('md:compact-status', (event, panels) => {
@@ -780,4 +762,4 @@ if (!app.requestSingleInstanceLock()) {
   });
 }
 
-module.exports = { isInternal, shouldStayInApp, inPageAction, setCompact, unwrapLink, cleanUserAgent, _state: () => ({ mainWindow, mainView, settings, headerCssPx }) }; // for tests
+module.exports = { isInternal, shouldStayInApp, inPageAction, setCompact, unwrapLink, cleanUserAgent, _state: () => ({ mainWindow, mainView, settings }) }; // for tests

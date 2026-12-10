@@ -1,4 +1,4 @@
-"""Render icon.svg to PNGs and pack them into an .icns file (no macOS tools needed)."""
+"""Render icon.svg at every macOS size and pack the PNGs into icon.icns (no macOS tools needed)."""
 import struct
 import subprocess
 import sys
@@ -28,5 +28,4 @@ for code, size in entries:
     chunks += code.encode("ascii") + struct.pack(">I", len(data) + 8) + data
 
 out.write_bytes(b"icns" + struct.pack(">I", len(chunks) + 8) + chunks)
-(here / "icon.png").write_bytes(cache[1024])
 print(f"wrote {out} ({out.stat().st_size} bytes)", file=sys.stderr)

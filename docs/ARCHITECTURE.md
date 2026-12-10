@@ -81,8 +81,6 @@ Electron's default user agent includes `Electron/x` and the app name, and Facebo
 | Login session, cookies, cache | `~/Library/Application Support/Facebook Messenger/Partitions/messenger/` |
 | Downloads | `~/Downloads` (a number is appended to avoid overwriting) |
 
-Before 1.0.1 the folder was `~/Library/Application Support/Messenger Desktop`. On first launch, `migrateOldSettings()` copies `settings.json` from there. The old login can't be reused, because macOS keys the cookie encryption to the app name.
-
 **Log Out and Clear Data…** in the app menu clears the session partition. Deleting the whole `Facebook Messenger` folder resets everything.
 
 ## Things that depend on Facebook's markup

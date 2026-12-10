@@ -27,8 +27,6 @@ These links always point at the latest release. Older versions are on the [Relea
    Or open it, dismiss the warning, then go to **System Settings → Privacy & Security** and click **Open Anyway**.
 3. Log in with your Facebook account. The session is kept in the app's own storage and is separate from your browser.
 
-Upgrading from an earlier build called **Messenger Desktop**? Delete `Messenger Desktop.app` from Applications. Your window and zoom settings carry over, but you'll need to log in once more.
-
 If macOS says the app "is damaged", you probably have the wrong build for your Mac, or the signature got stripped. Check that the build matches your chip, then re-sign it locally:
 
 ```sh
@@ -87,8 +85,8 @@ npm run build:mac   # signed Apple Silicon + Intel downloads in release/ (zips; 
 
 ```
 src/main.js        app: window, menus, notifications, badge, link rules, permissions
-src/preload.js     bridge for notification clicks + reports Facebook's top-bar height
-build/             icon source (icon.svg), generated icon.icns/png, make-icns.py
+src/preload.js     notification-click bridge, top-bar measurement, Compact Layout
+build/             icon.svg (source), icon.icns (generated), make-icns.py
 test/smoke.js      smoke tests; test/mock/ is a stand-in for facebook.com/messages
 scripts/           package-mac.sh: signs and packages the per-architecture downloads
 docs/              documentation

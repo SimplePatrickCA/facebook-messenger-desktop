@@ -44,8 +44,6 @@ This runs electron-builder for both architectures (`dist/mac-arm64/` and `dist/m
 - **On macOS:** it ad-hoc signs with `codesign`, builds DMGs with `hdiutil` and zips with `ditto`.
 - **On Linux:** it ad-hoc signs with [`rcodesign`](https://github.com/indygreg/apple-platform-rs) (`cargo install apple-codesign`) and builds the zips only. DMGs need macOS.
 
-`npm run dist` (electron-builder's own unsigned zips) also still works. Its output won't launch on Apple Silicon until it's signed.
-
 ## Releasing
 
 1. Bump `version` in `package.json` and add a `## <version>` section to `CHANGELOG.md`.
@@ -86,4 +84,4 @@ The icon is an original design (a white chat bubble with typing dots on a Facebo
 python3 build/make-icns.py
 ```
 
-This writes `build/icon.icns` (all macOS sizes) and `build/icon.png` (1024 px). No macOS tools are needed.
+This writes `build/icon.icns` with all macOS sizes. No macOS tools are needed.
