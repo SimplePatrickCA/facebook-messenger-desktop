@@ -60,7 +60,12 @@ It re-runs on the same triggers as the top-bar measurement, so panels Facebook r
 
 - Facebook uses the web `Notification` API. The permission handler grants it to Facebook origins, and Electron shows the notifications natively.
 - A small script patches `window.Notification` so that clicking a notification calls `messengerDesktop.focus()`, which shows and focuses the window.
-- The dock badge is parsed from the page title (`"(3) Messenger | Facebook"` → `3`). The dock icon bounces when the count goes up while the window isn't focused.
+- The dock badge shows unread **chats**. On facebook.com the page title's `(N)` also counts general notifications, so `preload.js` works the count out itself and sends it over IPC (`md:unread`):
+  1. **Chat list:** rows linking to `/messages/t/…` that are marked unread, either by an element labelled "unread"/"Mark as read" or by short screen-reader text such as "Unread message:". Message previews that happen to contain the word don't count.
+  2. **Title minus notifications:** the title's number minus the number on the Notifications bell in the (hidden) top bar.
+  3. **Title only:** the old behaviour, if neither of the above can be read.
+
+  The dock icon bounces when the count goes up while the window isn't focused. Each change in method is written to `app.log` with the numbers involved, never names or message text.
 - `backgroundThrottling: false` keeps the page live while the window is hidden, so messages and notifications keep arriving.
 
 ## Permissions
@@ -87,5 +92,5 @@ Facebook can change these at any time. If something breaks after a Facebook upda
 
 - `div[role="banner"]`: the top bar measured for Hide Facebook Header (`preload.js`)
 - chat panels being rounded and tall: how Compact Layout finds them (`preload.js`)
-- the `(N)` prefix in the page title: the dock badge (`main.js`, `page-title-updated`)
+- unread markers on chat rows, the Notifications bell's label/badge and the title's `(N)`: the dock badge (`preload.js`)
 - URL paths in `INTERNAL_PATHS`, `AUTH_PATHS` and `CALL_PATH` (`main.js`)

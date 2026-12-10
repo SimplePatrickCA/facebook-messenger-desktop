@@ -37,7 +37,7 @@ codesign --force --deep --sign - "/Applications/Facebook Messenger.app"
 
 - Opens straight to your chats. After you log in, it sends you back to Messages instead of the news feed.
 - Native macOS notifications for new messages. Clicking one brings the window forward.
-- Unread count on the dock icon. The icon also bounces when a new message arrives while the app is in the background.
+- Unread chat count on the dock icon (messages only, not general Facebook notifications). The icon also bounces when a new message arrives while the app is in the background.
 - Closing the window hides it but keeps the app running, so notifications keep coming (the usual macOS behaviour). Quit with ⌘Q.
 - Voice and video calls, including camera, microphone and screen sharing. macOS asks for each permission the first time.
 - Links to other sites open in your default browser. Facebook's `l.facebook.com` tracking redirect is stripped first.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.9 (2026-12-10)
+
+- Fixed: the dock badge counted general Facebook notifications (likes, comments, …) as unread messages. The page title's number includes them, so the badge now counts unread chats. It first counts conversations marked unread in the chat list, then falls back to the title's number minus the notifications bell, and only uses the title alone if neither can be read.
+- `app.log` records how the badge count was worked out (numbers only, never names or messages).
+
 ## 1.0.8 (2026-12-10)
 
 - Electron 45.2.1 → 45.7.0, bringing Chromium security fixes.

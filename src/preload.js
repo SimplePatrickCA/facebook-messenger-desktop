@@ -53,8 +53,88 @@ contextBridge.exposeInMainWorld('messengerDesktop', {
     return { px: 0, how: 'not-found' };
   }
 
+  // ---------- Unread count for the dock badge ----------
+  // On facebook.com the page title's "(N)" counts general notifications as
+  // well as messages, so count unread chats instead:
+  //   1. chat list: conversation rows marked unread (screen-reader text or a
+  //      "Mark as read" control), counted directly
+  //   2. title minus the number on the Notifications bell in the top bar
+  //   3. the title alone (old behaviour) if neither can be read
+  const CHAT_LINK = 'a[href*="/messages/t/"], a[href*="/messages/e2ee/t/"]';
+  let lastUnreadKey = '';
+
+  function titleCount() {
+    const m = document.title.match(/^\((\d+)\+?\)/);
+    return m ? parseInt(m[1], 10) : 0;
+  }
+
+  function digitsIn(text) {
+    const m = (text || '').match(/\d+/);
+    return m ? parseInt(m[0], 10) : null;
+  }
+
+  // Number on the Notifications bell, or null if the bell can't be found.
+  function notificationCount() {
+    const banner = document.querySelector('[role="banner"]');
+    if (!banner) return null;
+    const bell = [...banner.querySelectorAll('[aria-label]')]
+      .find((el) => /notification/i.test(el.getAttribute('aria-label')));
+    if (!bell) return null;
+    const fromLabel = digitsIn(bell.getAttribute('aria-label'));
+    if (fromLabel !== null) return fromLabel;
+    // The badge may sit next to the button rather than inside it: look in the
+    // closest wrapper that holds no other labelled control.
+    for (let el = bell, i = 0; el && el !== banner && i < 4; el = el.parentElement, i++) {
+      const labelled = [...el.querySelectorAll('[aria-label]')].filter((x) => x !== bell && !bell.contains(x));
+      if (labelled.length) break;
+      const n = digitsIn(el.textContent);
+      if (n !== null) return n;
+    }
+    return 0;
+  }
+
+  function isUnreadRow(row) {
+    if (row.querySelector('[aria-label*="unread" i], [aria-label*="mark as read" i]')) return true;
+    // Hidden screen-reader prefix such as "Unread message:" (short text only,
+    // so a message preview that mentions "unread" doesn't count).
+    const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (/^\s*unread( messages?)?:?\s*$/i.test(n.nodeValue)) return true;
+    }
+    return false;
+  }
+
+  function chatListUnread() {
+    const rows = new Set();
+    for (const a of document.querySelectorAll(CHAT_LINK)) {
+      if (!a.closest('[role="banner"]')) rows.add(a.closest('[role="row"], [role="listitem"], li') || a);
+    }
+    let unread = 0;
+    for (const row of rows) if (isUnreadRow(row)) unread++;
+    return { rows: rows.size, unread };
+  }
+
+  function unreadCount() {
+    const title = titleCount();
+    const list = chatListUnread();
+    if (list.unread > 0) return { count: list.unread, how: 'chat-list', title, rows: list.rows };
+    const notif = notificationCount();
+    if (notif !== null) return { count: Math.max(0, title - notif), how: 'title-minus-notifications', title, notif, rows: list.rows };
+    return { count: title, how: 'title-only', title, rows: list.rows };
+  }
+
+  function reportUnread() {
+    const u = unreadCount();
+    const key = `${u.count}|${u.how}`;
+    if (key !== lastUnreadKey) {
+      lastUnreadKey = key;
+      ipcRenderer.send('md:unread', u);
+    }
+  }
+
   function report(force) {
     queued = false;
+    reportUnread();
     const m = measure();
     lastTopPx = m.px;
     runCompact();

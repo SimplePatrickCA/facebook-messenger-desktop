@@ -41,9 +41,12 @@ Press **⇧⌘L** to turn off Compact Layout. If that fixes it, a Facebook updat
 - Facebook needs its own notification setting on too. In the Messages page, check the chat settings (gear or ⋯ menu) for desktop notifications or sounds.
 - Closing the window is fine, because the app keeps running. Quitting (⌘Q) stops notifications.
 
-## No dock badge
+## Dock badge count is wrong or missing
 
-The badge is read from the page title's `(N)` prefix. If Facebook stops putting the unread count in the title, the badge stays empty. Open developer tools with **⌥⌘I** and check `document.title`.
+The badge counts unread chats, not general Facebook notifications. Facebook doesn't label its page for apps, so the count is worked out from the chat list and the notifications bell, and a Facebook update can throw it off. Go to **Help → Open Logs Folder** and look for the latest `unread badge:` line in `app.log`. It shows the method used and the numbers: the title's total, the bell, and how many chat rows were found. No names or messages are logged.
+
+- `via title-only` means the app couldn't find the notifications bell or any unread markers, so general notifications are counted again. Send that line and it can be fixed.
+- `via chat-list` with a wrong number means the unread markers on chat rows have changed.
 
 ## Camera, microphone or screen sharing doesn't work
 

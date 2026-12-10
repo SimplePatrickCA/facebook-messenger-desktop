@@ -369,16 +369,12 @@ function createWindow() {
   });
 
   // Dock badge from the page title, e.g. "(3) Messenger | Facebook"
-  wc.on('page-title-updated', (event, title) => {
+  // Keep our own window title; the dock badge comes from preload.js
+  // ('md:unread'), which counts unread chats rather than the page title's
+  // total (that one includes general Facebook notifications).
+  wc.on('page-title-updated', (event) => {
     event.preventDefault();
     mainWindow.setTitle('Messenger');
-    const m = title.match(/^\((\d+)\+?\)/);
-    const count = m ? parseInt(m[1], 10) : 0;
-    if (IS_MAC && app.dock) {
-      app.dock.setBadge(count > 0 ? String(count) : '');
-      if (count > lastUnread && !mainWindow.isFocused()) app.dock.bounce('informational');
-    }
-    lastUnread = count;
   });
 
   wc.on('context-menu', (_e, params) => buildContextMenu(wc, params).popup());
@@ -684,6 +680,22 @@ function buildAppMenu() {
 
 // Compact Layout: removes the margins/rounded corners around Facebook's chat
 // panels (done in preload.js, which records and can restore every change).
+let lastUnreadHow = '';
+
+function setUnread(u) {
+  const count = Number.isFinite(u.count) ? Math.max(0, Math.floor(u.count)) : 0;
+  if (u.how !== lastUnreadHow) {
+    lastUnreadHow = u.how;
+    // Counts only, never names or message text.
+    appLog(`unread badge: ${count} via ${u.how} (title ${u.title}, notifications ${u.notif ?? 'n/a'}, chat rows ${u.rows})`);
+  }
+  if (IS_MAC && app.dock) {
+    app.dock.setBadge(count > 0 ? String(count) : '');
+    if (count > lastUnread && mainWindow && !mainWindow.isFocused()) app.dock.bounce('informational');
+  }
+  lastUnread = count;
+}
+
 function setCompact(on) {
   settings.compact = Boolean(on);
   saveSettings();
@@ -727,6 +739,10 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     loadSettings();
     ipcMain.on('md:focus', showMainWindow);
+    ipcMain.on('md:unread', (event, u) => {
+      if (!mainView || event.sender !== mainView.webContents || !u) return;
+      setUnread(u);
+    });
     ipcMain.on('md:compact-status', (event, panels) => {
       if (!mainView || event.sender !== mainView.webContents) return;
       appLog(`compact layout: ${panels} panel(s) adjusted`);
@@ -762,4 +778,4 @@ if (!app.requestSingleInstanceLock()) {
   });
 }
 
-module.exports = { isInternal, shouldStayInApp, inPageAction, setCompact, unwrapLink, cleanUserAgent, _state: () => ({ mainWindow, mainView, settings }) }; // for tests
+module.exports = { isInternal, shouldStayInApp, inPageAction, setCompact, unwrapLink, cleanUserAgent, _state: () => ({ mainWindow, mainView, settings, unread: lastUnread, unreadHow: lastUnreadHow }) }; // for tests

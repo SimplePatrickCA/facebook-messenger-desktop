@@ -209,6 +209,21 @@ async function loadMock(wc, url) {
   }
 }
 
+async function expectUnread(label, count, how) {
+  const deadline = Date.now() + 6000;
+  for (;;) {
+    const st = m._state();
+    if (st.unread === count && st.unreadHow === how) {
+      console.log(`ok  ${label}`);
+      return;
+    }
+    if (Date.now() > deadline) {
+      throw new assert.AssertionError({ message: `${label}: badge ${st.unread} via ${st.unreadHow}, expected ${count} via ${how}` });
+    }
+    await wait(200);
+  }
+}
+
 server.listen(0, '127.0.0.1', () => {
   const url = `http://127.0.0.1:${server.address().port}/messages/`;
   app.whenReady().then(async () => {
@@ -239,6 +254,22 @@ server.listen(0, '127.0.0.1', () => {
       s.mainView.webContents.emit('zoom-changed');
       await wait(1000);
       await check('header shown', { expectHidden: false });
+
+      // Dock badge: unread chats only, not general Facebook notifications.
+      const page = (js) => s.mainView.webContents.executeJavaScript(js);
+      await expectUnread('badge: 2 notifications, no unread chats', 0, 'title-minus-notifications');
+
+      await page(`document.getElementById('chat3').insertAdjacentHTML('afterbegin', '<span class="sr">Unread message:</span>')`);
+      await expectUnread('badge: one chat marked unread (screen-reader text)', 1, 'chat-list');
+
+      await page(`document.getElementById('chat5').insertAdjacentHTML('beforeend', '<div role="button" aria-label="Mark as read"></div>')`);
+      await expectUnread('badge: second chat marked unread ("Mark as read" control)', 2, 'chat-list');
+
+      await page(`document.querySelectorAll('#list .sr, #list [aria-label]').forEach((e) => e.remove()); document.title = '(3) Messenger | Facebook'`);
+      await expectUnread('badge: title 3 minus bell 2', 1, 'title-minus-notifications');
+
+      await page(`document.getElementById('bell-wrap').remove(); document.title = '(4) Facebook'`);
+      await expectUnread('badge: no bell found, falls back to title', 4, 'title-only');
 
       console.log('all smoke tests passed');
       app.exit(0);
