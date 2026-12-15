@@ -93,7 +93,9 @@ jobs:
     name: Build and publish (Apple Silicon + Intel)
     needs: [decide, checks]
     if: needs.decide.outputs.build == 'true'
-    runs-on: macos-15
+    # Intel runner: GitHub's Apple Silicon (arm64) runners are capacity-constrained and
+    # often never start. The build cross-compiles and signs both architectures anyway.
+    runs-on: macos-15-intel
     env:
       TAG: ${{ needs.decide.outputs.tag }}
     steps:
