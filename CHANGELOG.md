@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.10 (2026-12-15)
+
+- Fixed: voice and video calls. Facebook only allows calls in browsers it lists (Chrome, Edge, Opera). Besides the user-agent string, it checks "client hints", where Electron reported plain Chromium in the page and sent no client-hint headers at all. The app now reports Google Chrome of the same version in both places, as Chrome does.
+- Fixed: call windows Facebook opens at an address the app didn't recognise were sent to the browser. Any window Facebook opens as a popup now opens in the app as a call window, with camera, microphone and screen sharing. Links to other Facebook pages still go to the browser.
+- `app.log` records popups, call windows and camera/microphone permission results, to help diagnose calls.
+
 ## 1.0.9 (2026-12-10)
 
 - Fixed: the dock badge counted general Facebook notifications (likes, comments, …) as unread messages. The page title's number includes them, so the badge now counts unread chats. It first counts conversations marked unread in the chat list, then falls back to the title's number minus the notifications bell, and only uses the title alone if neither can be read.

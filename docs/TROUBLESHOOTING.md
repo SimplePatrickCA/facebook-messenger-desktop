@@ -48,9 +48,25 @@ The badge counts unread chats, not general Facebook notifications. Facebook does
 - `via title-only` means the app couldn't find the notifications bell or any unread markers, so general notifications are counted again. Send that line and it can be fixed.
 - `via chat-list` with a wrong number means the unread markers on chat rows have changed.
 
+## Calls don't work
+
+Go to **Help → Open Logs Folder** and check `app.log` after trying a call:
+
+- **`popup call:` / `call window:` lines** mean the call window opened in the app. If there are none, and `navigation.log` shows a call address that went to the browser, send that line.
+- **`permission media (…): DENIED by macOS privacy settings`** means macOS blocked the camera or microphone. See the next section.
+- **Facebook says your browser isn't supported**, with no `DENIED` line: Facebook's browser check has changed. Send the log lines and the exact message.
+
 ## Camera, microphone or screen sharing doesn't work
 
 Check **System Settings → Privacy & Security → Camera / Microphone / Screen & System Audio Recording** and allow Facebook Messenger. Restart the app after changing screen-recording permission.
+
+If it's already allowed there but still blocked, the permission is probably stale. The app is ad-hoc signed, so every new version has a different signature, and macOS can keep an old grant that no longer matches the app. Reset it, then start a call again and allow access when asked:
+
+```sh
+tccutil reset Camera local.patrick.messenger-desktop
+tccutil reset Microphone local.patrick.messenger-desktop
+tccutil reset ScreenCapture local.patrick.messenger-desktop
+```
 
 ## Login or MFA opens in the browser
 

@@ -7,7 +7,7 @@
 //
 // Set SCREENSHOT_DIR to save a screenshot per step (Linux, needs ImageMagick `import`).
 
-const { app, session } = require('electron');
+const { app, session, BrowserWindow } = require('electron');
 const assert = require('node:assert');
 const http = require('node:http');
 const fs = require('node:fs');
@@ -93,6 +93,42 @@ for (const [url, li, want] of spa) {
   assert.strictEqual(m.inPageAction(url, li), want, `inPageAction(${url}, loggedIn=${li})`);
 }
 
+// Windows the page opens: calls stay in the app whatever their path.
+const popups = [
+  // [url, disposition, from, loggedIn, expected]
+  [FB + '/groupcall/ROOM:1/?call_id=1', 'new-window', FB + '/messages/t/1', true, 'call'],
+  [FB + '/videocall/incall/?peer_id=1', 'new-window', FB + '/messages/t/1', true, 'call'],
+  [FB + '/some_new_call_path/?x=1', 'new-window', FB + '/messages/t/1', true, 'call'], // unknown path, popup window
+  ['https://www.messenger.com/call/x', 'new-window', FB + '/messages/t/1', true, 'call'],
+  ['about:blank', 'new-window', FB + '/messages/t/1', true, 'blank'],
+  ['', 'new-window', FB + '/messages/t/1', true, 'blank'],
+  [FB + '/messages/t/2', 'foreground-tab', FB + '/messages/t/1', true, 'main'],
+  [FB + '/zuck', 'foreground-tab', FB + '/messages/t/1', true, 'browser'], // target=_blank link to a profile
+  ['https://example.com/', 'new-window', FB + '/messages/t/1', true, 'browser'],
+  [FB + '/login/device-based/x', 'foreground-tab', FB + '/login/', false, 'main'],
+];
+for (const [url, disp, from, li, want] of popups) {
+  assert.strictEqual(m.popupAction(url, disp, from, li), want, `popupAction(${url}, ${disp})`);
+}
+
+// Client hints: report Google Chrome, as Facebook only allows calls in listed browsers.
+const hinted = m.fixClientHints({
+  'sec-ch-ua': '"Chromium";v="142", "Not_A Brand";v="24"',
+  'Sec-CH-UA-Full-Version-List': '"Chromium";v="142.0.1.2"',
+  'sec-ch-ua-mobile': '?0',
+  Accept: 'text/html',
+});
+assert.match(hinted['sec-ch-ua'], /"Google Chrome";v="\d+"/);
+assert.match(hinted['Sec-CH-UA-Full-Version-List'], /"Google Chrome";v="[\d.]+"/);
+assert.strictEqual(hinted['sec-ch-ua-mobile'], '?0');
+assert.strictEqual(hinted.Accept, 'text/html');
+// Electron sends none of these once the user agent is overridden: add them on HTTPS.
+const added = m.fixClientHints({ Accept: '*/*' }, 'https://www.facebook.com/messages/');
+assert.match(added['sec-ch-ua'], /"Google Chrome"/);
+assert.strictEqual(added['sec-ch-ua-mobile'], '?0');
+assert.match(added['sec-ch-ua-platform'], /^"(macOS|Linux|Windows)"$/);
+assert.ok(!('sec-ch-ua' in m.fixClientHints({}, 'http://example.com/')), 'no hints on plain http, like Chrome');
+
 assert.strictEqual(
   m.unwrapLink('https://l.facebook.com/l.php?u=https%3A%2F%2Fexample.com%2Fa%3Fb%3D1&h=AT0'),
   'https://example.com/a?b=1',
@@ -104,7 +140,7 @@ const ua = m.cleanUserAgent(
     'FacebookMessenger/1.0.1 Chrome/142.0.0.0 Electron/45.2.1 Safari/537.36',
 );
 assert.ok(!/Electron|FacebookMessenger/.test(ua), 'user agent still has app tokens: ' + ua);
-console.log('ok  URL rules, login flow, chats-only navigation and user agent');
+console.log('ok  URL rules, login flow, chats-only navigation, popups, client hints and user agent');
 
 // ---------- layout against the mock page ----------
 
@@ -224,6 +260,39 @@ async function expectUnread(label, count, how) {
   }
 }
 
+async function checkHttpsClientHints(wc) {
+  const https = require('node:https');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'md-tls-'));
+  try {
+    execSync(`openssl req -x509 -newkey rsa:2048 -nodes -keyout "${dir}/key.pem" -out "${dir}/cert.pem" ` +
+      '-days 1 -subj "/CN=127.0.0.1" -addext "subjectAltName=IP:127.0.0.1"', { stdio: 'ignore' });
+  } catch {
+    console.log('skip HTTPS client-hint headers (openssl not available)');
+    return;
+  }
+  let seen = null;
+  const tls = https.createServer(
+    { key: fs.readFileSync(`${dir}/key.pem`), cert: fs.readFileSync(`${dir}/cert.pem`) },
+    (req, res) => { seen = req.headers; res.end('<title>tls</title>ok'); },
+  );
+  await new Promise((r) => tls.listen(0, '127.0.0.1', r));
+  const ses = session.fromPartition('persist:messenger');
+  ses.setCertificateVerifyProc((req, cb) => cb(req.hostname === '127.0.0.1' ? 0 : -3));
+  try {
+    const back = wc.getURL();
+    await wc.loadURL(`https://127.0.0.1:${tls.address().port}/messages/hints`);
+    assert.ok(seen, 'HTTPS request not received');
+    assert.match(seen['sec-ch-ua'] || '', /"Google Chrome";v="\d+"/, 'request: Sec-CH-UA missing or not Chrome');
+    assert.strictEqual(seen['sec-ch-ua-mobile'], '?0', 'request: Sec-CH-UA-Mobile');
+    assert.match(seen['sec-ch-ua-platform'] || '', /^"(macOS|Linux|Windows)"$/, 'request: Sec-CH-UA-Platform');
+    console.log('ok  HTTPS requests carry Chrome client-hint headers');
+    await loadMock(wc, back);
+  } finally {
+    ses.setCertificateVerifyProc(null);
+    tls.close();
+  }
+}
+
 server.listen(0, '127.0.0.1', () => {
   const url = `http://127.0.0.1:${server.address().port}/messages/`;
   app.whenReady().then(async () => {
@@ -254,6 +323,37 @@ server.listen(0, '127.0.0.1', () => {
       s.mainView.webContents.emit('zoom-changed');
       await wait(1000);
       await check('header shown', { expectHidden: false });
+
+      // Client hints as seen by the page and by the server.
+      const hints = await s.mainView.webContents.executeJavaScript(`(async () => ({
+        brands: navigator.userAgentData.brands.map((b) => b.brand),
+        full: (await navigator.userAgentData.getHighEntropyValues(['fullVersionList'])).fullVersionList.map((b) => b.brand),
+        mobile: navigator.userAgentData.mobile,
+      }))()`);
+      assert.ok(hints.brands.includes('Google Chrome'), 'page: userAgentData.brands lacks Google Chrome: ' + hints.brands);
+      assert.ok(hints.full.includes('Google Chrome'), 'page: fullVersionList lacks Google Chrome: ' + hints.full);
+      assert.strictEqual(hints.mobile, false);
+      console.log('ok  page client hints report Google Chrome');
+
+      // Request headers: Chromium only sends client hints over HTTPS, so check
+      // them against a local HTTPS server (needs openssl; skipped without it).
+      await checkHttpsClientHints(s.mainView.webContents);
+
+      // A call window: Facebook opens an empty popup and then loads the call
+      // into it. It must open in the app, with the same Chrome client hints.
+      const before = BrowserWindow.getAllWindows().length;
+      await s.mainView.webContents.executeJavaScript(`window.open('', 'call', 'width=800,height=600'); 1`, true);
+      let callWin = null;
+      for (let i = 0; i < 25 && !callWin; i++) {
+        await wait(200);
+        callWin = BrowserWindow.getAllWindows().find((w) => w.getTitle() === 'Messenger Call' || BrowserWindow.getAllWindows().length > before && w.webContents && w.webContents.getURL() === 'about:blank');
+      }
+      assert.ok(callWin, 'call popup did not open as an in-app window');
+      await callWin.webContents.loadURL(url);
+      const callBrands = await callWin.webContents.executeJavaScript('navigator.userAgentData.brands.map((b) => b.brand)');
+      assert.ok(callBrands.includes('Google Chrome'), 'call window: userAgentData lacks Google Chrome');
+      callWin.destroy();
+      console.log('ok  call popup opens in the app with Chrome client hints');
 
       // Dock badge: unread chats only, not general Facebook notifications.
       const page = (js) => s.mainView.webContents.executeJavaScript(js);

@@ -7,6 +7,53 @@ contextBridge.exposeInMainWorld('messengerDesktop', {
   focus: () => ipcRenderer.send('md:focus'),
 });
 
+// Facebook only offers calls in browsers it lists (Chrome, Edge, Opera) and
+// checks navigator.userAgentData, where Electron reports plain "Chromium".
+// Before any page script runs, make it report the same brands as Google
+// Chrome of this Chromium version. The request headers get the same treatment
+// in main.js (fixClientHints).
+try {
+  const full = (process.versions && process.versions.chrome) ||
+    ((navigator.userAgent.match(/Chrome\/([\d.]+)/) || [])[1]) || '0.0.0.0';
+  contextBridge.executeInMainWorld({
+    args: [full],
+    func: (chromeFull) => {
+      const desc = Object.getOwnPropertyDescriptor(Navigator.prototype, 'userAgentData');
+      if (!desc || !desc.get) return;
+      const original = desc.get.call(navigator);
+      if (!original) return;
+      const major = chromeFull.split('.')[0];
+      const brands = Object.freeze([
+        Object.freeze({ brand: 'Google Chrome', version: major }),
+        Object.freeze({ brand: 'Chromium', version: major }),
+        Object.freeze({ brand: 'Not_A Brand', version: '24' }),
+      ]);
+      const fullVersionList = [
+        { brand: 'Google Chrome', version: chromeFull },
+        { brand: 'Chromium', version: chromeFull },
+        { brand: 'Not_A Brand', version: '24.0.0.0' },
+      ];
+      const data = Object.create(Object.getPrototypeOf(original), {
+        brands: { get: () => brands, enumerable: true },
+        mobile: { get: () => original.mobile, enumerable: true },
+        platform: { get: () => original.platform, enumerable: true },
+        getHighEntropyValues: {
+          value: (hints) => original.getHighEntropyValues(hints).then((v) => {
+            const out = { ...v, brands: [...brands] };
+            if ('fullVersionList' in v || (hints || []).includes('fullVersionList')) out.fullVersionList = fullVersionList;
+            if ('uaFullVersion' in v) out.uaFullVersion = chromeFull;
+            return out;
+          }),
+        },
+        toJSON: { value: () => ({ brands: [...brands], mobile: original.mobile, platform: original.platform }) },
+      });
+      Object.defineProperty(Navigator.prototype, 'userAgentData', { get: () => data, configurable: true, enumerable: true });
+    },
+  });
+} catch (err) {
+  console.error('client hints override failed', err);
+}
+
 // Report the height of Facebook's top bar on the Messages page so the main
 // process can slide it out of view. We only read the DOM, never restyle it.
 (() => {

@@ -163,6 +163,26 @@ function inPageAction(url, isLoggedIn = loggedIn) {
   return 'browser';
 }
 
+// What to do with a window the page opens:
+//   'call'    in-app call window      'main'    load in the main window
+//   'blank'   allow an empty window the page will fill (usually a call)
+//   'browser' open in the default browser
+function popupAction(url, disposition, fromUrl, isLoggedIn = loggedIn) {
+  if (url === '' || url === 'about:blank') return 'blank';
+  const u = parse(url);
+  if (isFacebookFamily(u) && CALL_PATH.test(u.pathname)) return 'call';
+  if (isFacebook(u) && /^\/messages/.test(u.pathname)) return 'main';
+  // Facebook opens calls with window.open(url, name, 'width=...'), which
+  // arrives as disposition 'new-window'. Links with target=_blank arrive as
+  // 'foreground-tab'/'background-tab'. So any Facebook popup window is treated
+  // as a call window, whatever its path, since call URLs change over time.
+  if (isFacebookFamily(u) && disposition === 'new-window') return 'call';
+  if (isFacebookFamily(u) && shouldStayInApp(url, fromUrl, isLoggedIn)) return 'main';
+  return 'browser';
+}
+
+const pathOf = (url) => { const u = parse(url); return u ? `${u.origin}${u.pathname}` : String(url).slice(0, 80); };
+
 function appLog(msg) {
   try {
     fs.mkdirSync(app.getPath('logs'), { recursive: true });
@@ -233,6 +253,47 @@ const NOTIFICATION_PATCH = `
 
 // ---------- window ----------
 
+// Facebook only offers voice/video calls in browsers it lists (Chrome, Edge,
+// Opera). Besides the user-agent string it reads client hints (Sec-CH-UA
+// headers and navigator.userAgentData), where Electron reports plain
+// "Chromium". Report the same brands as Google Chrome of this Chromium version.
+const CHROME_FULL = process.versions.chrome || '0.0.0.0';
+const CHROME_MAJOR = CHROME_FULL.split('.')[0];
+const CHROME_BRANDS = [
+  { brand: 'Google Chrome', version: CHROME_MAJOR },
+  { brand: 'Chromium', version: CHROME_MAJOR },
+  { brand: 'Not_A Brand', version: '24' },
+];
+const CHROME_FULL_VERSIONS = [
+  { brand: 'Google Chrome', version: CHROME_FULL },
+  { brand: 'Chromium', version: CHROME_FULL },
+  { brand: 'Not_A Brand', version: '24.0.0.0' },
+];
+const brandHeader = (list) => list.map((b) => `"${b.brand}";v="${b.version}"`).join(', ');
+
+const CH_PLATFORM = { darwin: 'macOS', win32: 'Windows', linux: 'Linux' }[process.platform] || 'Unknown';
+
+// Electron sends no client-hint headers at all once the user agent is
+// overridden (as we do), while real Chrome sends Sec-CH-UA, -Mobile and
+// -Platform on every HTTPS request. Add them as Chrome would, and rewrite the
+// brand headers if Chromium ever does send its own.
+function fixClientHints(headers, url = 'https://www.facebook.com/') {
+  const out = { ...headers };
+  const has = (name) => Object.keys(out).find((k) => k.toLowerCase() === name);
+  for (const name of Object.keys(out)) {
+    const lower = name.toLowerCase();
+    if (lower === 'sec-ch-ua') out[name] = brandHeader(CHROME_BRANDS);
+    else if (lower === 'sec-ch-ua-full-version-list') out[name] = brandHeader(CHROME_FULL_VERSIONS);
+    else if (lower === 'sec-ch-ua-full-version') out[name] = `"${CHROME_FULL}"`;
+  }
+  if (/^https:/.test(url)) {
+    if (!has('sec-ch-ua')) out['sec-ch-ua'] = brandHeader(CHROME_BRANDS);
+    if (!has('sec-ch-ua-mobile')) out['sec-ch-ua-mobile'] = '?0';
+    if (!has('sec-ch-ua-platform')) out['sec-ch-ua-platform'] = `"${CH_PLATFORM}"`;
+  }
+  return out;
+}
+
 function cleanUserAgent(ua) {
   // Facebook serves a degraded page to unknown browsers; present as plain Chrome.
   // Drop every product token except the ones real Chrome sends (Electron/x, AppName/x, ...).
@@ -245,6 +306,9 @@ function createWindow() {
   ses.setUserAgent(cleanUserAgent(ses.getUserAgent()));
   setupPermissions(ses);
   setupDownloads(ses);
+  ses.webRequest.onBeforeSendHeaders((details, callback) => {
+    callback({ requestHeaders: fixClientHints(details.requestHeaders, details.url) });
+  });
 
   const refreshLogin = () =>
     ses.cookies.get({ url: 'https://www.facebook.com', name: 'c_user' })
@@ -323,52 +387,53 @@ function createWindow() {
     }
   });
 
-  wc.setWindowOpenHandler(({ url }) => {
-    const u = parse(url);
-    if (isFacebook(u) && CALL_PATH.test(u.pathname)) {
-      return {
-        action: 'allow',
-        overrideBrowserWindowOptions: {
-          width: 900,
-          height: 640,
-          title: 'Messenger Call',
-          webPreferences: {
-            partition: PARTITION,
-            preload: path.join(__dirname, 'preload.js'),
-            contextIsolation: true,
-            sandbox: true,
-            backgroundThrottling: false,
-          },
-        },
-      };
+  const callWindowOptions = () => ({
+    width: 900,
+    height: 640,
+    minWidth: 360,
+    minHeight: 300,
+    title: 'Messenger Call',
+    backgroundColor: '#18191a',
+    webPreferences: {
+      partition: PARTITION,
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      sandbox: true,
+      backgroundThrottling: false, // keep audio/video running when covered
+    },
+  });
+
+  const openHandler = (fromWc) => ({ url, disposition }) => {
+    const action = popupAction(url, disposition, fromWc.getURL());
+    appLog(`popup ${action}: ${pathOf(url)} (${disposition})`);
+    if (action === 'call' || action === 'blank') {
+      return { action: 'allow', overrideBrowserWindowOptions: callWindowOptions() };
     }
-    if (isFacebook(u) && /^\/messages/.test(u.pathname)) {
+    if (action === 'main') {
       wc.loadURL(url);
       return { action: 'deny' };
     }
-    if (url === 'about:blank' || url === '') {
-      return { action: 'allow' }; // some flows open a blank window then navigate it
-    }
-    // Login/MFA pages that open a new window: keep them in the main window.
-    if (isFacebookFamily(u) && shouldStayInApp(url, wc.getURL())) {
-      wc.loadURL(url);
-      return { action: 'deny' };
-    }
-    sendToBrowser(url, wc.getURL());
+    sendToBrowser(url, fromWc.getURL());
     return { action: 'deny' };
-  });
+  };
+  wc.setWindowOpenHandler(openHandler(wc));
 
-  wc.on('did-create-window', (child) => {
-    child.webContents.on('will-navigate', (event, url) => {
-      if (!shouldStayInApp(url, child.webContents.getURL())) {
-        event.preventDefault();
-        sendToBrowser(url, child.webContents.getURL());
-        if (child.webContents.getURL() === 'about:blank') child.close();
-      }
+  // Call windows: anything on Facebook/Meta stays in the window (call pages
+  // move between paths we can't predict); other sites go to the browser.
+  const setupCallWindow = (child) => {
+    const cwc = child.webContents;
+    cwc.setWindowOpenHandler(openHandler(cwc));
+    cwc.on('did-create-window', setupCallWindow); // windows opened from a call window
+    cwc.on('will-navigate', (event, url) => {
+      if (isFacebookFamily(parse(url)) || shouldStayInApp(url, cwc.getURL())) return;
+      event.preventDefault();
+      sendToBrowser(url, cwc.getURL());
+      if (cwc.getURL() === 'about:blank') child.close();
     });
-  });
+    cwc.on('did-navigate', (_e, url) => appLog(`call window: ${pathOf(url)}`));
+  };
+  wc.on('did-create-window', setupCallWindow);
 
-  // Dock badge from the page title, e.g. "(3) Messenger | Facebook"
   // Keep our own window title; the dock badge comes from preload.js
   // ('md:unread'), which counts unread chats rather than the page title's
   // total (that one includes general Facebook notifications).
@@ -471,6 +536,7 @@ function setupPermissions(ses) {
       let ok = true;
       if (types.includes('audio')) ok = (await systemPreferences.askForMediaAccess('microphone')) && ok;
       if (types.includes('video')) ok = (await systemPreferences.askForMediaAccess('camera')) && ok;
+      appLog(`permission media (${types.join('+') || 'none'}): ${ok ? 'granted' : 'DENIED by macOS privacy settings'}`);
       return callback(ok);
     }
     callback(true);
@@ -778,4 +844,4 @@ if (!app.requestSingleInstanceLock()) {
   });
 }
 
-module.exports = { isInternal, shouldStayInApp, inPageAction, setCompact, unwrapLink, cleanUserAgent, _state: () => ({ mainWindow, mainView, settings, unread: lastUnread, unreadHow: lastUnreadHow }) }; // for tests
+module.exports = { isInternal, shouldStayInApp, inPageAction, popupAction, fixClientHints, CHROME_BRANDS, setCompact, unwrapLink, cleanUserAgent, _state: () => ({ mainWindow, mainView, settings, unread: lastUnread, unreadHow: lastUnreadHow }) }; // for tests
