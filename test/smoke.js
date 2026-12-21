@@ -324,6 +324,31 @@ server.listen(0, '127.0.0.1', () => {
       await wait(1000);
       await check('header shown', { expectHidden: false });
 
+      // Incoming call: Facebook dims the page and shows a rounded dialog in a
+      // fixed overlay. Compact Layout must leave it exactly as drawn.
+      const dialogStyle = 'position:relative;width:360px;height:420px;border-radius:12px;background:#242526;margin:8px;' +
+        'display:flex;flex-direction:column;justify-content:flex-end;padding:16px';
+      const layerStyle = 'position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:20px';
+      await s.mainView.webContents.executeJavaScript(`document.body.insertAdjacentHTML('beforeend',
+        '<div id="call-layer" style="${layerStyle}"><div style="position:absolute;inset:0;background:rgba(0,0,0,.6)"></div>' +
+        '<div role="dialog" aria-modal="true" id="call" style="${dialogStyle}"><div style="display:flex;gap:12px;justify-content:center">' +
+        '<button id="decline">Decline</button><button id="accept">Accept</button></div></div></div>'); 1`);
+      await wait(2500); // several compact passes
+      const call = await s.mainView.webContents.executeJavaScript(`(() => {
+        const a = document.getElementById('accept').getBoundingClientRect();
+        const hit = document.elementFromPoint(a.left + a.width / 2, a.top + a.height / 2);
+        return { dialog: document.getElementById('call').getAttribute('style'), layer: document.getElementById('call-layer').getAttribute('style'),
+          acceptVisible: a.top >= 0 && a.bottom <= innerHeight, acceptHit: hit && hit.id,
+          inboxRadius: getComputedStyle(document.getElementById('inbox')).borderTopLeftRadius };
+      })()`);
+      assert.strictEqual(call.dialog, dialogStyle, 'call dialog was restyled');
+      assert.strictEqual(call.layer, layerStyle, 'call overlay was restyled');
+      assert.ok(call.acceptVisible, 'Accept button is outside the window');
+      assert.strictEqual(call.acceptHit, 'accept', 'Accept button is covered or not clickable');
+      assert.strictEqual(call.inboxRadius, '0px', 'chat panels lost Compact Layout while the dialog was open');
+      await s.mainView.webContents.executeJavaScript(`document.getElementById('call-layer').remove(); 1`);
+      console.log('ok  incoming-call dialog left untouched and clickable');
+
       // Client hints as seen by the page and by the server.
       const hints = await s.mainView.webContents.executeJavaScript(`(async () => ({
         brands: navigator.userAgentData.brands.map((b) => b.brand),

@@ -50,7 +50,9 @@ The badge counts unread chats, not general Facebook notifications. Facebook does
 
 ## Calls don't work
 
-Go to **Help → Open Logs Folder** and check `app.log` after trying a call:
+If the screen dims for an incoming call but no Answer/Decline box appears, press **⇧⌘L** (Compact Layout) and **⇧⌘H** (Hide Facebook Header) to turn both off, then try again. If the box shows up, the layout code is interfering with Facebook's call overlay; please report it.
+
+Otherwise, go to **Help → Open Logs Folder** and check `app.log` after trying a call:
 
 - **`popup call:` / `call window:` lines** mean the call window opened in the app. If there are none, and `navigation.log` shows a call address that went to the browser, send that line.
 - **`permission media (…): DENIED by macOS privacy settings`** means macOS blocked the camera or microphone. See the next section.

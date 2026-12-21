@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.11 (2026-12-21)
+
+- Fixed: incoming calls dimmed the screen but the Answer/Decline box didn't appear. Compact Layout took Facebook's call dialog for a chat panel and squared, stretched and un-padded it and its overlay, which could push it out of view. Dialogs and floating overlays are now never touched.
+
 ## 1.0.10 (2026-12-15)
 
 - Fixed: voice and video calls. Facebook only allows calls in browsers it lists (Chrome, Edge, Opera). Besides the user-agent string, it checks "client hints", where Electron reported plain Chromium in the page and sent no client-hint headers at all. The app now reports Google Chrome of the same version in both places, as Chrome does.

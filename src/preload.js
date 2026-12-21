@@ -239,13 +239,30 @@ try {
   // Every panel-like element on the way up from each probe point, not just the
   // first: Facebook nests rounded elements (e.g. a themed chat area inside the
   // conversation panel), and the outer one is the one that leaves the gaps.
+  // Dialogs and floating layers (incoming-call box, menus, image viewer) sit
+  // above the chats in position:fixed containers. They must never be
+  // restyled: squaring and stretching them can push them out of view.
+  // The chat layout itself is in normal flow, or inside a fixed container
+  // that also holds the chat list.
+  function inOverlay(el) {
+    if (el.closest('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')) return true;
+    for (let p = el; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+      if (getComputedStyle(p).position === 'fixed' && !p.querySelector(CHAT_LINK) && !p.contains(document.querySelector(CHAT_LINK))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   function findCards(topPx) {
     const cards = new Set();
     const ys = [topPx + 90, topPx + (window.innerHeight - topPx) / 2, window.innerHeight - 60];
     const xs = [0.12, 0.3, 0.5, 0.7, 0.9].map((f) => window.innerWidth * f);
     for (const y of ys) {
       for (const x of xs) {
-        for (let el = document.elementFromPoint(x, y); el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+        const hit = document.elementFromPoint(x, y);
+        if (!hit || inOverlay(hit)) continue; // a dialog or overlay is covering this point
+        for (let el = hit; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
           if (isCard(el)) cards.add(el);
         }
       }
